@@ -27,8 +27,10 @@ Framing: every deliverable is a **small, independently reviewable branch** — e
 | `feature/no-qspi-safemode` | Booting on boards with dead/missing external QSPI flash | paused, documented |
 | `feature/cap-installer` | Installing/uninstalling CAP files from within the firmware | not started (kept separate) |
 
-### Branch-maintenance status (2026-11-18, session H2 / ops#55)
+### Branch-maintenance status (2026-11-18, session H2 / ops#55; updated 2026-11-26, session H2b / ops#83)
 - **Owner doctrine 2026-11-18: no long-term fork — nothing merges to a fork master.** Experiment branches stay rebased on upstream (`bec1ab1`) + the CI-fix commit (`8c1d2fd`, ubuntu-26.04/gcc-15 survival) and are dogfooded. m1/m2 stack + drafts rebased green 2026-11-18 (heads `db4177c`/`ebc9356`/`7ced274`/`904dd66`/`bcda4d6`/`d058a3d`).
+- **2026-11-26 (H2b): `rebase-upstream-v1.10.5` = dogfood working line (posture (a))** — its "land to master" purpose is mooted by the no-merge doctrine; it carries the 8c1d2fd CI fix as a cherry-pick (`5d7f502`, applied clean; the fork's history is DISJOINT from the 2-commit mirror master, so a whole-tree rebase/merge is beyond mechanical — the cherry-pick is the minimal executed decision). Local gates 19/19 + 80/80; CI green (tests + native-tests).
+- **2026-11-26 (H2b): `feature/hil` rebased onto the updated line** — 4 commits replayed clean onto `5d7f502` (head `19d9e0c` → `564510f`, PR #43), f469-disco pin `6388913` inherited; local gates 19/19 + 80/80; PR #43 checks green (tests 1m31s + native-tests 36s).
 - **Pin posture (status, decision open):** per-branch CI pins — m1 line `758b5c8` (T=1 + ci-unix-stack-budget combined, Amperstrand/f469-disco `t1-usart-ci-stack-budget`), m2 lines `6388913` (upstream + budget pointer); all device evidence to date used build-time repin `fe68368` (m1-gate-board line). The fe68368-in-tree-vs-build-time decision is the owner's and only matters for device flashing under the no-merge doctrine.
 - M2 hardware proofs (post-dating earlier mirrors): real-card 25/25 + PIN 3/3 (2026-11-15), device tier 4/4 + real zpub through the full stack on F469 (2026-11-16).
 
