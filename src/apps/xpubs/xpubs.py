@@ -311,13 +311,13 @@ class XpubApp(BaseApp):
     async def create_wallet(self, derivation, xpub, prefix, version, show_screen):
         """Shows a wallet creation menu and passes descriptor to the wallets app"""
         net = NETWORKS[self.network]
-        descriptors = OrderedDict({
-            "zpub": ("wpkh(%s%s/{0,1}/*)" % (prefix, xpub), "Native Segwit"),
-            "ypub": ("sh(wpkh(%s%s/{0,1}/*))" % (prefix, xpub), "Nested Segwit"),
-            "legacy": ("pkh(%s%s/{0,1}/*)" % (prefix, xpub), "Legacy"),
-            "taproot": ("tr(%s%s/{0,1}/*)" % (prefix, xpub), "Taproot"),
+        descriptors = OrderedDict([
+            ("zpub", ("wpkh(%s%s/{0,1}/*)" % (prefix, xpub), "Native Segwit")),
+            ("ypub", ("sh(wpkh(%s%s/{0,1}/*))" % (prefix, xpub), "Nested Segwit")),
+            ("legacy", ("pkh(%s%s/{0,1}/*)" % (prefix, xpub), "Legacy")),
+            ("taproot", ("tr(%s%s/{0,1}/*)" % (prefix, xpub), "Taproot")),
             # multisig is not supported yet - requires cosigners app
-        })
+        ])
 
         if version == net["ypub"]:
             buttons = [
