@@ -352,8 +352,8 @@ class CplcTests(TestCase):
 
 class RegistryTests(TestCase):
     ENTRY_ISD = h("4F05B00B5111CB") + h("9F700101") + h("CE020101")
-    ENTRY_APP = (h("4F06B00B5111CB01") + h("9F700103") + h("C50100")
-                 + h("CC05B00B5111CB") + h("CE020100"))
+    ENTRY_APP = (h("4F06B00B5111CB01") + h("9F700107") + h("C50100")
+                  + h("CC05B00B5111CB") + h("CE020100"))
     RESPONSE = apdu.encode_tlv(0xE3, ENTRY_ISD) + apdu.encode_tlv(0xE3, ENTRY_APP)
 
     def test_parse(self):
@@ -361,12 +361,30 @@ class RegistryTests(TestCase):
         self.assertEqual(len(entries), 2)
         self.assertEqual(entries[0]["aid"], h("B00B5111CB"))
         self.assertEqual(entries[0]["version"], "1.1")
-        self.assertEqual(entries[1]["lifecycle"], 0x03)
+        self.assertEqual(entries[1]["lifecycle"], 0x07)
         self.assertEqual(entries[1]["sd_aid"], h("B00B5111CB"))
         self.assertEqual(entries[1]["privileges"], b"\x00")
         text = registry.format_registry({"isd": [entries[0]], "apps": [entries[1]], "load_files": []})
         self.assertIn("B00B5111CB01 SELECTABLE v1.0 priv=00", text)
         self.assertRaises(DataError, registry.parse_response, h("E302C500"))
+
+    def test_life_cycle_names_by_kind(self):
+        # the same byte means different things for the ISD and for an application
+        def entry(aid, byte, kind):
+            data = apdu.encode_tlv(0xE3, h(aid) + h("9F7001") + bytes([byte]))
+            return registry.parse_response(data, kind)[0]
+        isd = entry("4F05B00B5111CB", 0x07, "isd")
+        app = entry("4F06B00B5111CB01", 0x07, "apps")
+        load_file = entry("4F05B00B5111CB", 0x01, "load_files")
+        installed = entry("4F06B00B5111CB01", 0x03, "apps")
+        unnamed = entry("4F06B00B5111CB01", 0x55, "apps")
+        self.assertEqual(isd["lifecycle_name"], "INITIALIZED")
+        self.assertEqual(load_file["lifecycle_name"], "LOADED")
+        self.assertEqual(installed["lifecycle_name"], "INSTALLED")
+        self.assertEqual(app["kind"], "apps")
+        self.assertIn("B00B5111CB01 SELECTABLE", registry.format_entry(app))
+        self.assertIn("B00B5111CB01 INSTALLED", registry.format_entry(installed))
+        self.assertIn("B00B5111CB01 LC=55", registry.format_entry(unnamed))
 
     def test_continuation(self):
         sent = []

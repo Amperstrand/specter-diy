@@ -31,15 +31,19 @@ TAG_ENTRY = 0xE3
 
 MAX_BLOCKS = 64
 
-# Lifecycle byte values by what the entry is.
+# Life cycle byte (tag 9F70), named by what the entry is. The same byte
+# means different things for the ISD and for an application: 07 is
+# INITIALIZED for the ISD and SELECTABLE for an application; 03 is INSTALLED,
+# which is not selectable. A byte no table names stays unnamed and prints as
+# LC=xx. Reference: GlobalPlatformPro GPRegistryEntry.getLifeCycleString, which
+# selects the table by kind; GP 2.2.1 life cycle tables.
 LIFECYCLE_NAMES = {
-    0x01: "OP_READY",
-    0x07: "LOCKED",
-    0x0F: "LOCKED",
-    0x7F: "DELETED",
-    0x03: "SELECTABLE",
-    0x83: "SELECTABLE",
+    "isd": {0x01: "OP_READY", 0x07: "INITIALIZED", 0x0F: "LOCKED", 0x7F: "DELETED"},
+    "apps": {0x01: "LOADED", 0x03: "INSTALLED", 0x07: "SELECTABLE", 0x0F: "LOCKED",
+             0x7F: "DELETED", 0x83: "SELECTABLE"},
+    "load_files": {0x01: "LOADED", 0x7F: "DELETED"},
 }
+KIND_BY_P1 = {P1_ISD: "isd", P1_APPS: "apps", P1_LOAD_FILES: "load_files"}
 
 
 def get_status_apdu(p1, next_block=False):
@@ -52,11 +56,12 @@ def _hex(data):
     return hexlify(data).decode().upper()
 
 
-def parse_entry(value):
-    """One E3 object: ISD, application or load file. Unknown tags are
-    skipped; malformed ones stop the parse (fail closed)."""
+def parse_entry(value, kind="apps"):
+    """One E3 object of the group `kind`: 'isd', 'apps' or 'load_files'.
+    Unknown tags are skipped; malformed ones stop the parse (fail closed)."""
     entry = {
         "aid": None,
+        "kind": kind,
         "lifecycle": None,
         "lifecycle_name": None,
         "privileges": None,
@@ -69,7 +74,7 @@ def parse_entry(value):
             entry["aid"] = field
         elif tag == TAG_LIFECYCLE:
             entry["lifecycle"] = field[0]
-            entry["lifecycle_name"] = LIFECYCLE_NAMES.get(field[0])
+            entry["lifecycle_name"] = LIFECYCLE_NAMES[kind].get(field[0])
         elif tag == TAG_PRIVILEGES:
             entry["privileges"] = field
         elif tag == TAG_SD_AID:
@@ -86,12 +91,12 @@ def parse_entry(value):
     return entry
 
 
-def parse_response(data):
-    """All E3 objects of a GET STATUS response."""
+def parse_response(data, kind="apps"):
+    """All E3 objects of a GET STATUS response of the group `kind`."""
     entries = []
     for tag, value in parse_all(data):
         if tag == TAG_ENTRY:
-            entries.append(parse_entry(value))
+            entries.append(parse_entry(value, kind))
     return entries
 
 
@@ -113,9 +118,9 @@ def get_status(session, conn, p1):
 def list_registry(session, conn):
     """ISD, applications and load files: {'isd': [...], 'apps': [...], 'load_files': [...]}."""
     return {
-        "isd": parse_response(get_status(session, conn, P1_ISD)),
-        "apps": parse_response(get_status(session, conn, P1_APPS)),
-        "load_files": parse_response(get_status(session, conn, P1_LOAD_FILES)),
+        "isd": parse_response(get_status(session, conn, P1_ISD), "isd"),
+        "apps": parse_response(get_status(session, conn, P1_APPS), "apps"),
+        "load_files": parse_response(get_status(session, conn, P1_LOAD_FILES), "load_files"),
     }
 
 
@@ -123,7 +128,7 @@ def find_aid(session, conn, aid):
     """Look for an AID among applications, then load files. Returns the
     entry or None. Sends at most two GET STATUS commands."""
     for p1 in (P1_APPS, P1_LOAD_FILES):
-        for entry in parse_response(get_status(session, conn, p1)):
+        for entry in parse_response(get_status(session, conn, p1), KIND_BY_P1[p1]):
             if entry["aid"] == bytes(aid):
                 return entry
     return None
