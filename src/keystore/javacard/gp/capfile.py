@@ -17,13 +17,25 @@ from .apdu import check_aid
 
 MAGIC = (b"\xDE\xCA\xFF\xED", b"\xDE\xCA\xFF\xC0")
 
+# Component tags as the JavaCard SDK numbers them
+# (com.sun.javacard.jcasm.cap.Component) and as the card expects them.
 TAG_HEADER = 0x01
+TAG_DIRECTORY = 0x02
 TAG_APPLET = 0x03
-TAG_DEBUG = 0x0A
+TAG_IMPORT = 0x04
+TAG_CONSTANT_POOL = 0x05
+TAG_CLASS = 0x06
+TAG_METHOD = 0x07
+TAG_STATIC_FIELD = 0x08
+TAG_REF_LOCATION = 0x09
+TAG_EXPORT = 0x0A
 TAG_DESCRIPTOR = 0x0B
+TAG_DEBUG = 0x0C
 
-# Components the reference implementation does not load.
-NOT_LOADED = (TAG_DEBUG, TAG_DESCRIPTOR)
+# What a card loads. Descriptor, Debug and anything else (such as the
+# StaticResource of a CAP 3 file) stay out of the image.
+LOADABLE = (TAG_HEADER, TAG_DIRECTORY, TAG_APPLET, TAG_IMPORT, TAG_CONSTANT_POOL, TAG_CLASS,
+            TAG_METHOD, TAG_STATIC_FIELD, TAG_REF_LOCATION, TAG_EXPORT)
 
 
 def parse_image(image):
@@ -53,7 +65,7 @@ def parse_image(image):
             raise DataError("CAP image: component %02X runs past the end" % tag)
         if last_tag == 0 and tag != TAG_HEADER:
             raise DataError("not a CAP image: starts with component %02X, not Header" % tag)
-        if tag in NOT_LOADED:
+        if tag not in LOADABLE:
             raise DataError("CAP image: component %02X is not loaded, strip it first" % tag)
         if tag in seen:
             raise DataError("CAP image: component %02X appears twice" % tag)

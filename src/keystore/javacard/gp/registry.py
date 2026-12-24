@@ -129,6 +129,15 @@ def find_aid(session, conn, aid):
     return None
 
 
+def find_in_listed(registry, aid):
+    """find_aid over a listing list_registry() already returned."""
+    for group in ("apps", "load_files"):
+        for entry in registry.get(group) or []:
+            if entry["aid"] == bytes(aid):
+                return entry
+    return None
+
+
 def format_entry(entry):
     line = _hex(entry["aid"])
     if entry["lifecycle"] is not None:

@@ -17,7 +17,7 @@ from .apdu import (INS_INSTALL, INS_LOAD, P1_INSTALL_FOR_LOAD,
                    encode_tlv, parse_all)
 from .capfile import parse_image
 from .errors import DataError
-from .registry import find_aid
+from .registry import find_aid, find_in_listed, list_registry
 
 # 240 bytes of data per LOAD: with the 8-byte MAC the APDU stays a short
 # one (Lc 248), which every reader and card takes without chaining.
@@ -105,9 +105,10 @@ def install(session, conn, image, sd_aid, applet_aid=None, instance_aid=None,
             privileges=b"", install_params=b"", block_size=DEFAULT_BLOCK_SIZE):
     """Load a CAP image and make one of its applets selectable.
 
-    Checks the image, refuses a package that is already on the card,
-    sends the three steps and then requires the new instance to be
-    listed. Returns what was installed.
+    Checks the image, refuses a package or an instance AID that is
+    already on the card (before anything is loaded), sends the three
+    steps and then requires the new instance to be listed. Returns
+    what was installed.
     """
     # Everything that can be wrong with the request is found here,
     # before the first command of the session goes out.
@@ -124,8 +125,13 @@ def install(session, conn, image, sd_aid, applet_aid=None, instance_aid=None,
     instance_aid = check_aid(instance_aid or applet_aid, "instance AID")
     blocks = _check_block_size(info["length"], block_size)
 
-    if find_aid(session, conn, package_aid) is not None:
+    listed = list_registry(session, conn)
+    if find_in_listed(listed, package_aid) is not None:
         raise DataError("package %s is already on the card" % _hx(package_aid))
+    if find_in_listed(listed, instance_aid) is not None:
+        # e.g. a factory applet that owns this AID: the card would
+        # refuse INSTALL [for install] after the whole LOAD
+        raise DataError("instance %s is already on the card: delete it first" % _hx(instance_aid))
     session.send(conn, INS_INSTALL, P1_INSTALL_FOR_LOAD, 0x00,
                  install_for_load_data(package_aid, sd_aid), what="INSTALL [for load]")
     for p1, p2, block in load_blocks(image, block_size):
