@@ -319,7 +319,9 @@ class VirtualCard(object):
         if p1 == 0x02:
             m = payload[pos]
             sd = payload[pos + 1:pos + 1 + m]
-            if sd != ISD or payload[pos + 1 + m:] != b"\x00\x00":
+            # hash length, load parameters length, token length: five fields, as the reference
+            # sends them. A card that reads the field strictly refuses a shorter one with 6A80.
+            if sd != ISD or payload[pos + 1 + m:] != b"\x00\x00\x00":
                 raise Refused(0x6A, 0x80)
             if package in self.aids("loadfile") or self.loading:
                 raise Refused(0x6A, 0x89)
@@ -336,8 +338,10 @@ class VirtualCard(object):
             priv = payload[pos + 1:pos + 1 + k]
             pos += 1 + k
             params = payload[pos + 1:pos + 1 + payload[pos]]
+            pos += 1 + payload[pos]
             if (package not in self.aids("loadfile") or len(params) < 2
-                    or params[:1] != b"\xC9" or applet not in self.applets_of(package)):
+                    or params[:1] != b"\xC9" or applet not in self.applets_of(package)
+                    or payload[pos:] != b"\x00"):     # the token length closes the data field
                 raise Refused(0x6A, 0x80)
             if instance in [e["aid"] for e in self.entries]:
                 raise Refused(0x6A, 0x89)

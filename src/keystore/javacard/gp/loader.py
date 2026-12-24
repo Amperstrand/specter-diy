@@ -1,14 +1,19 @@
 """INSTALL and LOAD: putting a CAP on the card.
 
 Three steps, each one authenticated command or a series of them:
-  INSTALL [for load]      80 E6 02 00  len|package AID|len|SD AID|00|00
+  INSTALL [for load]      80 E6 02 00  len|package AID|len|SD AID|00|00|00
   LOAD                    80 E8 <more> <n>  first block starts with
                           C4 | length of the image | image, in blocks
   INSTALL [for install]   80 E6 0C 00  len|package|len|applet|len|instance|
-                          len|privileges|len(parameters)|parameters
-Reference: GlobalPlatformPro GPSession.loadCapsFile, P1_INSTALL_FOR_LOAD,
+                          len|privileges|len(parameters)|parameters|00
+Reference: GlobalPlatformPro GPSession.loadCapFile, P1_INSTALL_FOR_LOAD,
 buildInstallData. No leading byte count, no 04 00 prefix: both of those
 were in the applet-manager branch and are not in the specification.
+
+Each INSTALL data field ends with the length of a token that is not
+there. The reference writes that 00 even without delegated management
+(DMTokenizer.tokenize: "No token in LV chain"), and a J3R180 answers
+6A80 to the field without it: it reads five fields, not four.
 """
 
 from binascii import hexlify
@@ -38,7 +43,10 @@ def _hx(data):
 
 
 def install_for_load_data(package_aid, sd_aid):
-    return _encode_aid(package_aid, "package AID") + _encode_aid(sd_aid, "security domain AID") + b"\x00\x00"
+    """Package AID, Security Domain AID, then three empty fields: the load
+    file data block hash, the load parameters and the token."""
+    return (_encode_aid(package_aid, "package AID") + _encode_aid(sd_aid, "security domain AID")
+            + b"\x00\x00\x00")
 
 
 def install_for_load_apdu(package_aid, sd_aid):
@@ -93,7 +101,8 @@ def install_data(package_aid, applet_aid, instance_aid, privileges=b"", install_
             + _encode_aid(applet_aid, "applet AID")
             + _encode_aid(instance_aid, "instance AID")
             + bytes([len(privileges)]) + bytes(privileges)
-            + encode_length(len(params)) + params)
+            + encode_length(len(params)) + params
+            + b"\x00")       # token length, see the module docstring
 
 
 def install_apdu(package_aid, applet_aid, instance_aid, privileges=b"", install_params=b""):

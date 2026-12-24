@@ -278,7 +278,7 @@ class VirtualCardTests(unittest.TestCase):
             self.assertEqual(ext_auth[:5], h("84820100") + bytes([2 * ch_len]))  # cryptogram + MAC
             self.assertEqual(len(ext_auth), 6 + 2 * ch_len)  # Le 256 follows the MAC, as the reference sends it
             install_for_load = vc.sent(0xE6)[0]
-            self.assertEqual(install_for_load[4], 17 + mac_len)
+            self.assertEqual(install_for_load[4], 18 + mac_len)  # two AIDs and three empty fields
             self.assertTrue(all(a[0] == 0x84 for a in vc.log[4:]))
             for ins, files in vc.callers:
                 self.assertIn(["gp", "manager.py"], files)
@@ -342,7 +342,7 @@ class VirtualCardTests(unittest.TestCase):
     def test_plain_commands_are_refused(self):
         vc = card()
         self.assertEqual(vc.transmit(h("80F24002024F0000"))[1:], [0x90, 0x00])  # GET STATUS is open
-        self.assertEqual(vc.transmit(h("80E6020011" + "05B00B5111CB08A0000001510000000000" + "00"))[1:],
+        self.assertEqual(vc.transmit(h("80E6020012" + "05B00B5111CB08A000000151000000000000" + "00"))[1:],
                          [0x69, 0x82])
 
     def test_load_failure(self):
