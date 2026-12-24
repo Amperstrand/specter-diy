@@ -1,0 +1,45 @@
+# SCP02
+scp02.0001.s_enc=57bb5291e538b541a771e6693732d676
+scp02.0001.s_mac=18f31e8adb5d1e9557793d8948393f0c
+scp02.0001.s_rmac=712b8af20ecdf1e932d94c3f1618cd93
+scp02.0001.s_dek=0e51fdf196141f227a57bd154012fd39
+scp02.0001.card_cryptogram=8bb6643cd897066b
+scp02.0001.host_cryptogram=6fe7b4376c18dfd8
+scp02.0001.cmac_ext_auth=08968cd2f26bf9b3
+scp02.0001.icv1=bb1a2f52b1a12a76
+scp02.0001.cmac_get_status=f0d1568e46411fd2
+scp02.0001.cmac_load=6213d3d2b37cdd3f
+scp02.1234.s_enc=7b71f05d555dbad0ab4367956234dec4
+scp02.1234.s_mac=7b0c4e9c8c7eb28aa95661eae73f93d2
+scp02.1234.s_rmac=569881e0a08fc78d46095f953ee8a051
+scp02.1234.s_dek=a4dd5fdd84f34329d033389998142d93
+scp02.1234.card_cryptogram=2acededa5bd5035d
+scp02.1234.host_cryptogram=d8b40977a1366349
+scp02.1234.cmac_ext_auth=9ff733796aacad87
+scp02.1234.icv1=659bb7d017a726e9
+scp02.1234.cmac_get_status=fd99dcc86ca94d7c
+scp02.1234.cmac_load=fbd082e565fe8b69
+# SCP03
+scp03.s_enc=1771157962a029c5435a1ac81d0b9806
+scp03.s_mac=3e994a1f2eaf7182282b2e5ed3870b83
+scp03.s_rmac=bc6e0ea54d1dcba33e661f1cd384c2bc
+scp03.card_cryptogram=d71a889efcf709e8
+scp03.host_cryptogram=75a94e14d36602f1
+scp03.cmac_ext_auth16=59b4b602d900d6b3d9f59e2311ba25be
+scp03.cmac_ext_auth=59b4b602d900d6b3
+scp03.cmac_get_status16=ea5ade88e2c4af29d2b621422e663c24
+scp03.icv_enc_1=c700e098faeab7a10ead66e21fdf740f
+scp03.icv_resp_1=f7df016f13bc55496330c61a9eb92eef
+scp03.cmac_c9_00=7073a6366d82dca1a0ff896b056526fa
+# AES-CMAC RFC4493 + NIST
+cmac.rfc4493.empty=bb1d6929e95937287fa37d129b756746
+cmac.rfc4493.msg16=070a16b46b4d4144f79bdd9dd04a287c
+cmac.rfc4493.msg40=dfa66747de9ae63030ca32611497c827
+cmac.rfc4493.msg64=51f0bebf7e3b9d92fc49741779363cfe
+# DES
+des.fips81.k1p1=85e813540f0ab405
+des.fips81.k2p2=80a43903bfaa2e7c
+3des.kat.q=f5fbaaf6fc24c952
+3des.kat.brown=af95902cab98b5c9
+3des.kat.jump=5dd170048e940c04
+3des.ede_equals_des=93088e9f4f8fc3ac
