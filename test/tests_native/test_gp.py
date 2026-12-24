@@ -40,8 +40,11 @@ TOOL = os.path.join(REPO, "tools", "gp", "capimage.py")
 PACKAGE = h("B00B5111CB")
 APPLET = h("B00B5111CB01")
 ISD = h("A000000151000000")
-# SHA-256 of CAPFile.getCode() for the same CAP file, printed by the
-# reference library (pro.javacard:capfile) on the host.
+# The fixture is the MemoryCard CAP file (MIT), the release asset of
+# Amperstrand/specter-javacard, with its components laid out as a load
+# image by tools/gp/capimage.py. This is the SHA-256 of what the
+# reference library (pro.javacard:capfile) builds from the same file;
+# test/tools/CapReference.java prints it.
 REFERENCE_SHA256 = "c26a22d86c77b888de122b4c4039a6f53deb73d87bdc18fe1d79ffdf2879ed46"
 
 KEYS02 = {"enc": h("101112131415161718191A1B1C1D1E1F"), "mac": h("202122232425262728292A2B2C2D2E2F")}
@@ -64,9 +67,24 @@ def entry(scp=2, keys=None, **extra):
     return e
 
 
+def open_card(vc, scp=2, store=None, **extra):
+    """GPManager over a card model, authenticated with the matching entry."""
+    gp = manager.GPManager(vc, store=store or budget.MemoryAttemptStore())
+    return gp, gp.open(entry(scp, **extra))
+
+
 def fixture_image():
     with open(FIXTURE, "rb") as f:
         return f.read()
+
+
+def component_tags(image):
+    tags, pos = [], 0
+    while pos < len(image):
+        size = int.from_bytes(image[pos + 1:pos + 3], "big")
+        tags.append(image[pos])
+        pos += 3 + size
+    return sorted(tags)
 
 
 def load_tool():
@@ -96,7 +114,9 @@ class FixtureTests(unittest.TestCase):
         # a ZIP whose entries are not in load-file order, plus the two
         # components that are never loaded
         by_tag = {1: "Header", 2: "Directory", 3: "Applet", 4: "Import", 5: "ConstantPool",
-                  6: "Class", 7: "Method", 8: "StaticField", 9: "RefLocation"}
+                  6: "Class", 7: "Method", 8: "StaticField", 9: "RefLocation", 10: "Export"}
+        self.assertEqual(sorted(by_tag.values()),
+                         sorted(set(capimage.ORDER) - set(capimage.NOT_LOADED)))
         parts, pos = {}, 0
         while pos < len(image):
             tag = image[pos]
@@ -104,8 +124,9 @@ class FixtureTests(unittest.TestCase):
             parts["javacard/%s.cap" % by_tag[tag]] = image[pos:pos + 3 + size]
             pos += 3 + size
         self.assertEqual(len(parts), 9)
-        parts["javacard/Descriptor.cap"] = b"\x0B\x00\x04\x00\x00\x00\x00"
-        parts["javacard/Debug.cap"] = b"\x0A\x00\x02\x00\x00"
+        parts["javacard/Export.cap"] = b"\x0A\x00\x02\x00\x01"
+        parts["javacard/Descriptor.cap"] = b"\x0B\x00\x04\x00\x00\x00\x00"   # tags as the SDK numbers them
+        parts["javacard/Debug.cap"] = b"\x0C\x00\x02\x00\x00"
         order = list(parts)
         order.reverse()
         buf = io.BytesIO()
@@ -113,8 +134,24 @@ class FixtureTests(unittest.TestCase):
             for name in order:
                 archive.writestr(name, parts[name])
         rebuilt = capimage.read_image(buf.getvalue())
-        self.assertEqual(rebuilt, image)
+        # the fixture has no Export component; the tool puts one before the ConstantPool
+        at, pos = None, 0
+        while pos < len(rebuilt):
+            if rebuilt[pos] == 10:
+                at = pos
+            pos += 3 + int.from_bytes(rebuilt[pos + 1:pos + 3], "big")
+        self.assertEqual(rebuilt[:at] + rebuilt[at + 5:], image)  # was inserted before the ConstantPool
+        self.assertEqual(rebuilt[at + 5], 0x05)
         self.assertEqual(capimage.describe(rebuilt), (PACKAGE, [APPLET], 2, 1))
+        # load-file order, with Export after StaticField and before ConstantPool
+        pos, seen = 0, []
+        while pos < len(rebuilt):
+            size = int.from_bytes(rebuilt[pos + 1:pos + 3], "big")
+            seen.append(rebuilt[pos])
+            pos += 3 + size
+        self.assertEqual(seen, [1, 2, 4, 3, 6, 7, 8, 10, 5, 9])
+        self.assertEqual(component_tags(rebuilt), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        self.assertEqual(capfile.parse_image(rebuilt)["length"], len(rebuilt))
         # an image given as is passes through unchanged
         self.assertEqual(capimage.read_image(image), image)
         with tempfile.TemporaryDirectory() as tmp:
@@ -190,9 +227,8 @@ class GuardedCard(gp_support.VirtualCard):
 @unittest.skipUnless(HAVE_AES and gp_support.HAVE_PYCRYPTODOME,
                    "needs pycryptodome (test/integration/requirements.txt)")
 class VirtualCardTests(unittest.TestCase):
-    def open(self, vc, scp=2, store=None, **extra):
-        gp = manager.GPManager(vc, store=store or budget.MemoryAttemptStore())
-        return gp, gp.open(entry(scp, **extra))
+
+    open = staticmethod(open_card)
 
     def test_scp02_lifecycle(self):
         vc = card(cls=GuardedCard)
@@ -349,6 +385,20 @@ class VirtualCardTests(unittest.TestCase):
         vc.transmit = real_transmit
         self.assertRaises(ProtocolError, auth.status)
 
+    def test_taken_instance_aid_costs_nothing(self):
+        # the factory applet owns the AID the new instance would take
+        vc = card()
+        vc.add_app(APPLET)
+        gp, auth = self.open(vc)
+        sent = len(vc.log)
+        try:
+            auth.install(fixture_image())
+            self.fail("a taken instance AID must be refused")
+        except DataError as e:
+            self.assertIn("already on the card: delete it first", str(e))
+        self.assertEqual(vc.aids("loadfile"), [])
+        self.assertTrue(all(a[1] == 0xF2 for a in vc.log[sent:]))  # lookups only, no LOAD
+
     def test_delete_missing(self):
         vc = card()
         gp, auth = self.open(vc)
@@ -366,6 +416,51 @@ class VirtualCardTests(unittest.TestCase):
             self.assertEqual(second.attempts("0A1B2C3D/0001"), 1)
             gp2 = manager.GPManager(card(), store=second)
             self.assertRaises(BudgetExhausted, gp2.open, entry())
+
+
+# The NTAG424 applet is GPL-3.0, so its CAP is not in this repository.
+# Build it where the GPL is acceptable and point GP_NTAG_CAP at the file:
+#   git submodule update --init --recursive && JAVA_HOME=<JDK 17> ant build
+# (kits older than v25 refuse JDK 25; the CAP comes out as format 2.1).
+NTAG_CAP = os.environ.get("GP_NTAG_CAP")
+NTAG_PACKAGE = h("D2760000850101")
+NTAG_APPLET = h("D276000085010101")
+
+
+@unittest.skipUnless(NTAG_CAP and HAVE_AES and gp_support.HAVE_PYCRYPTODOME, "GP_NTAG_CAP not set")
+class NtagCapTests(unittest.TestCase):
+    """The real NTAG424 CAP on the card model, plus the collision its
+    AID has with the factory NDEF applet (charter F7)."""
+
+    def test_load_file_and_lifecycle(self):
+        capimage = load_tool()
+        with open(NTAG_CAP, "rb") as f:
+            cap = f.read()
+        self.assertTrue(cap.startswith(b"PK\x03\x04"))  # a CAP file is a ZIP
+        image = capimage.read_image(cap)
+        self.assertEqual(capimage.describe(image), (NTAG_PACKAGE, [NTAG_APPLET], 2, 1))
+        self.assertLessEqual(len(image), 256 * 240 - 4)  # one LOAD at 240-byte blocks
+        # no Export component (the applet exports nothing), the rest once each
+        self.assertEqual(component_tags(image), [1, 2, 3, 4, 5, 6, 7, 8, 9])
+        self.assertEqual(image[3:7], h("DECAFFED"))
+        vc = card()
+        vc.add_app(NTAG_APPLET)  # the factory NDEF applet instance
+        gp, auth = open_card(vc)
+        self.assertRaises(DataError, auth.install, image)
+        self.assertEqual(vc.aids("loadfile"), [])
+        self.assertTrue(auth.delete(NTAG_APPLET))
+        result = auth.install(image, install_params=h("C900"))
+        self.assertEqual(result["instance_aid"], "D276000085010101")
+        self.assertEqual(result["blocks"], (len(image) + 4 + 239) // 240)
+        self.assertEqual(vc.aids("app"), [NTAG_APPLET])
+        self.assertEqual(vc.aids("loadfile"), [NTAG_PACKAGE])
+        # package | applet | instance | privileges (empty) | install parameters C9 00
+        data = h("07D2760000850101" + "08D276000085010101" + "08D276000085010101" + "00" + "02C900")
+        apdu = vc.sent(0xE6)[1]  # MACed: Lc counts the 8-byte SCP02 MAC that follows the data
+        self.assertEqual(apdu[:6], h("84E60C00") + bytes([len(data) + 8, len(NTAG_PACKAGE)]))
+        self.assertEqual(apdu[5:5 + len(data)], data)
+        self.assertTrue(auth.delete(NTAG_PACKAGE))
+        self.assertEqual((vc.aids("app"), vc.aids("loadfile")), ([], []))
 
 
 class ExplicitOnlyTests(unittest.TestCase):
