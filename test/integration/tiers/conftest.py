@@ -88,8 +88,10 @@ def console_reply(cmd_name, sent_ts, wait_s=REPLY_WAIT_S):
 
     A single daemon log line can bundle several console reads, each ending
     in its own J:{…} event — parse ALL of them per line, match by cmd
-    name (TestMode suffixes arguments: cmd == 'TEST_PIN:1234' for name
-    'TEST_PIN'). Returns the reply string, or None on timeout.
+    name. The console reports the bare name (cmd == 'TEST_PIN'); images
+    built before 2026-12-24 suffixed the argument (cmd == 'TEST_PIN:1234'),
+    so that form is still accepted. Returns the reply string, or None on
+    timeout.
     """
     deadline = time.time() + wait_s
     while time.time() < deadline:

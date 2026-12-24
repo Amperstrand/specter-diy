@@ -21,6 +21,10 @@ Commands:
 Responses:
   OK:<data>
   ERROR:<message>
+
+A command's argument is never written back to the wire: it may be a PIN, and
+the host logs every line it reads. The console echoes the command's name and
+reports the name in its result event; the argument reaches the handler only.
 """
 
 import sys
@@ -232,7 +236,6 @@ class TestMode:
                             cmd_str = line.decode().strip()
                             if cmd_str.startswith('TEST_'):
                                 self._current_source = 'uart'
-                                self._current_cmd = cmd_str
                                 await self._process_command(cmd_str)
                     except Exception as e:
                         self._uart_write("[TestMode] UART error: " + str(e))
@@ -242,8 +245,16 @@ class TestMode:
                 await asyncio.sleep_ms(100)
     
     async def _process_command(self, cmd):
-        """Process a single command."""
-        self._uart_write("[TestMode] CMD: " + cmd)
+        """Process a single command.
+
+        Only the command's NAME goes back to the wire. The argument may be a
+        PIN (TEST_PIN:..., TEST_UI_PIN:...) and the host keeps a log of every
+        line it reads. The name is also what the host correlates a result
+        event by.
+        """
+        name = cmd.split(":", 1)[0]
+        self._current_cmd = name
+        self._uart_write("[TestMode] CMD: " + (name if name == cmd else name + ":<arg>"))
         
         try:
             if cmd == "TEST_STATUS":
