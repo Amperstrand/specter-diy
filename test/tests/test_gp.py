@@ -425,8 +425,11 @@ class CapfileTests(TestCase):
         self.assertRaises(DataError, capfile.parse_image, directory + head + rest)
         self.assertRaises(DataError, capfile.parse_image, head + rest + directory + directory)
         self.assertEqual(capfile.parse_image(head + rest + directory)["package_aid"], h("B00B5111CB"))
-        # Descriptor and Debug components are not loaded
-        self.assertRaises(DataError, capfile.parse_image, image + b"\x0B\x00\x01\x00")
+        # Export (0A) is loaded; Descriptor (0B), Debug (0C) and anything else are not
+        with_export = image + b"\x0A\x00\x02\x00\x01"
+        self.assertEqual(capfile.parse_image(with_export)["length"], len(image) + 5)
+        for tag in (0x0B, 0x0C, 0x0D, 0x00, 0x1F):
+            self.assertRaises(DataError, capfile.parse_image, image + bytes([tag]) + b"\x00\x01\x00")
         # a package AID length that does not fit; a CAP version this module does not load
         bad_aid = h("DECAFFED010204000002B00B")
         self.assertRaises(DataError, capfile.parse_image, b"\x01" + len(bad_aid).to_bytes(2, "big") + bad_aid)
