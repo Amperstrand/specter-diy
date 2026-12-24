@@ -5,16 +5,22 @@ USER_C_MODULES ?= ../../../usermods
 MPY_DIR ?= f469-disco/micropython
 EMBIT_INIT ?= f469-disco/libs/common/embit/src/embit/__init__.py
 ifeq ($(shell uname),Linux)
-    # NLR_SETJMP for the unix port: the asm NLR (nlrx64.c) restores
+    MPY_CFLAGS ?= -Wno-dangling-pointer -Wno-enum-int-mismatch
+    # NLR_SETJMP for the unix port ONLY. The asm NLR (nlrx64.c) restores
     # callee-saved registers to push-time values on catch, but gcc>=14
     # may cache exception-path state (nlr.ret_val) across nlr_push in
     # those registers -> stale NULL/garbage at exception_handler ->
     # SIGSEGV on any exception delivered from a C callee (e.g. the
     # frozen-import-smoke; proven gcc-14.2 vs gcc-13, bench 2026-11-20).
     # setjmp-based NLR makes the catch compiler-visible and conservative.
-    MPY_CFLAGS ?= -Wno-dangling-pointer -Wno-enum-int-mismatch -DMICROPY_NLR_SETJMP=1
+    # It must not reach the STM32 targets or mpy-cross: nlrsetjmp.c calls
+    # setjmp/longjmp, and the stm32 port links with -nostdlib and libgcc
+    # only, so the firmware does not link (undefined reference to `setjmp'
+    # and `longjmp'); the device images are proven with the asm NLR.
+    MPY_CFLAGS_UNIX ?= $(MPY_CFLAGS) -DMICROPY_NLR_SETJMP=1
 else
     MPY_CFLAGS ?=
+    MPY_CFLAGS_UNIX ?= $(MPY_CFLAGS)
 endif
 FROZEN_MANIFEST_DISCO ?= ../../../../manifests/disco.py
 FROZEN_MANIFEST_DEBUG ?= ../../../../manifests/debug.py
@@ -87,7 +93,7 @@ unix: $(TARGET_DIR) mpy-cross $(MPY_DIR)/ports/unix git-info
 	make -C $(MPY_DIR)/ports/unix \
         USER_C_MODULES=$(USER_C_MODULES) \
         FROZEN_MANIFEST=$(FROZEN_MANIFEST_UNIX) \
-        CFLAGS_EXTRA="$(MPY_CFLAGS)" && \
+        CFLAGS_EXTRA="$(MPY_CFLAGS_UNIX)" && \
 	cp $(MPY_DIR)/ports/unix/micropython $(TARGET_DIR)/micropython_unix
 
 simulate: unix
