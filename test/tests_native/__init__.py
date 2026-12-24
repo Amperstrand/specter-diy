@@ -7,3 +7,4 @@ from .test_transaction_confirmation import *
 from .test_change_security import *
 from .test_embed_git_info import *
 from .test_hil_manifest import *
+from .test_secret_prints import *
