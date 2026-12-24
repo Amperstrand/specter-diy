@@ -5,6 +5,10 @@ cards were proven with (GlobalPlatformPro: GPSession.openSecureChannel,
 PlaintextKeys.deriveSessionKeySCP02, SCP02Wrapper.wrap):
   session key   = 3DES-CBC(master, IV 0, constant || sequence counter || 00 x12),
                   both output blocks: K1 K2 with K3 = K1
+  card challenge    = the 8 bytes the card answers with after the SCP: the
+                      sequence counter (2) then 6 random bytes. The counter
+                      is part of the challenge: both cryptograms are computed
+                      over all 8 bytes, as the reference reads them
   card cryptogram   = 3DES-CBC-MAC(S-ENC, IV 0, host challenge || card challenge)
   host cryptogram   = 3DES-CBC-MAC(S-ENC, IV 0, card challenge || host challenge)
   C-MAC             = retail MAC (single DES to the last block, 3DES on it)
@@ -39,7 +43,10 @@ def build_initialize_update(key_version, host_challenge):
 
 def parse_initialize_update(resp):
     """Key derivation data (10) | key version | scp | sequence counter (2)
-    | card challenge (6) | card cryptogram (8). Fails closed on length."""
+    | card challenge (6) | card cryptogram (8). Fails closed on length.
+
+    The card challenge is the sequence counter and the 6 bytes after it,
+    8 bytes in all: that is what the cryptograms are computed over."""
     if len(resp) != 28:
         raise DataError("SCP02 INITIALIZE UPDATE response is %d bytes, expected 28" % len(resp))
     if resp[11] != SCP_ID:
@@ -49,7 +56,7 @@ def parse_initialize_update(resp):
         "key_version": resp[10],
         "scp": resp[11],
         "sequence_counter": resp[12:14],
-        "card_challenge": resp[14:20],
+        "card_challenge": resp[12:20],
         "card_cryptogram": resp[20:28],
     }
 

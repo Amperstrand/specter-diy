@@ -25,10 +25,11 @@ class SecureSession:
     authenticated = False
 
     def external_authenticate(self, conn, cryptogram):
-        """The one command MACed from the all-zero chaining value."""
+        """The one command MACed from the all-zero chaining value. Sent
+        with Le 256, as the reference sends it."""
         if self.authenticated:
             raise ProtocolError("EXTERNAL AUTHENTICATE already sent")
-        apdu = self._wrap(INS_EXTERNAL_AUTHENTICATE, self.LEVEL_C_MAC, 0x00, cryptogram, 0)
+        apdu = self._wrap(INS_EXTERNAL_AUTHENTICATE, self.LEVEL_C_MAC, 0x00, cryptogram, 256)
         self.authenticated = True
         try:
             expect(conn, apdu, "EXTERNAL AUTHENTICATE")

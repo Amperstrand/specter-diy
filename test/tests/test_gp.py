@@ -43,12 +43,12 @@ CARD_CHALLENGE = h("8899AABBCCDDEEFF")
 
 SCP02_0001 = {"s_enc": "57bb5291e538b541a771e6693732d676", "s_mac": "18f31e8adb5d1e9557793d8948393f0c",
               "s_rmac": "712b8af20ecdf1e932d94c3f1618cd93", "s_dek": "0e51fdf196141f227a57bd154012fd39",
-              "card": "8bb6643cd897066b", "host": "6fe7b4376c18dfd8", "ext": "08968cd2f26bf9b3",
-              "icv1": "bb1a2f52b1a12a76", "get_status": "f0d1568e46411fd2", "load": "6213d3d2b37cdd3f"}
+              "card": "e915639f9d5d3d13", "host": "1028f77e529168bc", "ext": "efca9f197c45edc5",
+              "icv1": "2191be58a76326ca", "get_status": "e9eaf1f4aca64dcd", "load": "671cc0c5cb86d5f9"}
 SCP02_1234 = {"s_enc": "7b71f05d555dbad0ab4367956234dec4", "s_mac": "7b0c4e9c8c7eb28aa95661eae73f93d2",
               "s_rmac": "569881e0a08fc78d46095f953ee8a051", "s_dek": "a4dd5fdd84f34329d033389998142d93",
-              "card": "2acededa5bd5035d", "host": "d8b40977a1366349", "ext": "9ff733796aacad87",
-              "icv1": "659bb7d017a726e9", "get_status": "fd99dcc86ca94d7c", "load": "fbd082e565fe8b69"}
+              "card": "0c9a25b555d8517b", "host": "1b4e3559cb73686d", "ext": "22ed21ac76d0ef47",
+              "icv1": "4fcbfcab4c521e3e", "get_status": "cea7acaf9fed7156", "load": "be1cb9d3acf13abd"}
 SCP03 = {"s_enc": "1771157962a029c5435a1ac81d0b9806", "s_mac": "3e994a1f2eaf7182282b2e5ed3870b83",
          "s_rmac": "bc6e0ea54d1dcba33e661f1cd384c2bc", "card": "d71a889efcf709e8", "host": "75a94e14d36602f1",
          "ext": "59b4b602d900d6b3d9f59e2311ba25be", "get_status": "ea5ade88e2c4af29d2b621422e663c24"}
@@ -56,18 +56,23 @@ LOAD_BLOCK = h("C4021388DECAFFC00201B00B5111CB")
 STATUS_DATA = h("4F00")
 
 
-# SCP02 card challenges are 6 bytes. The reference vectors above were
-# produced with the 8-byte CARD_CHALLENGE, which the arithmetic does not
-# care about; the response parser does, so responses are built with 6.
-CARD6 = h("8899AABBCCDD")
+# An SCP02 card challenge is the sequence counter followed by six random
+# bytes, and the reference vectors above were computed over all 8 of them
+# (GpKat.java): for sequence counter 0001 the challenge is 0001 8899AABBCCDD.
+SCP02_RANDOM = h("8899AABBCCDD")
+
+
+def scp02_challenge(seq_hex):
+    return h(seq_hex) + SCP02_RANDOM
 
 
 def card_cryptogram02():
-    return scp02.card_cryptogram(h(SCP02_0001["s_enc"]), HOST_CHALLENGE, CARD6)
+    """The reference's card cryptogram for sequence counter 0001."""
+    return h(SCP02_0001["card"])
 
 
 def scp02_response(card_cryptogram):
-    return h("00000000000000000000") + bytes([0xFF, 0x02]) + h("0001") + CARD6 + card_cryptogram
+    return h("00000000000000000000") + bytes([0xFF, 0x02]) + scp02_challenge("0001") + card_cryptogram
 
 
 class DesTests(TestCase):
@@ -142,8 +147,8 @@ class Scp02Tests(TestCase):
             self.assertEqual(session.s_mac, h(v["s_mac"]))
             self.assertEqual(scp02.derive_session_key(KEYS02["mac"], scp02.CONST_RMAC, h(seq)), h(v["s_rmac"]))
             self.assertEqual(scp02.derive_session_key(KEYS02["dek"], scp02.CONST_DEK, h(seq)), h(v["s_dek"]))
-            self.assertEqual(scp02.card_cryptogram(session.s_enc, HOST_CHALLENGE, CARD_CHALLENGE), h(v["card"]))
-            host_crypto = scp02.host_cryptogram(session.s_enc, HOST_CHALLENGE, CARD_CHALLENGE)
+            self.assertEqual(scp02.card_cryptogram(session.s_enc, HOST_CHALLENGE, scp02_challenge(seq)), h(v["card"]))
+            host_crypto = scp02.host_cryptogram(session.s_enc, HOST_CHALLENGE, scp02_challenge(seq))
             self.assertEqual(host_crypto, h(v["host"]))
             apdu = session._wrap(0x82, 0x01, 0x00, host_crypto, 0)
             self.assertEqual(apdu, h("8482010010") + host_crypto + h(v["ext"]))
@@ -155,16 +160,16 @@ class Scp02Tests(TestCase):
 
     def test_start_verifies_card(self):
         for seq, v in (("0001", SCP02_0001), ("1234", SCP02_1234)):
-            crypto = scp02.card_cryptogram(h(v["s_enc"]), HOST_CHALLENGE, CARD6)
             parsed = scp02.parse_initialize_update(
-                h("00000000000000000000") + bytes([0xFF, 0x02]) + h(seq) + CARD6 + crypto)
+                h("00000000000000000000") + bytes([0xFF, 0x02]) + scp02_challenge(seq) + h(v["card"]))
             session = scp02.SCP02Session(KEYS02, HOST_CHALLENGE)
-            self.assertEqual(session.start(parsed),
-                             scp02.host_cryptogram(h(v["s_enc"]), HOST_CHALLENGE, CARD6))
+            self.assertEqual(session.start(parsed), h(v["host"]))
             self.assertEqual(session.s_enc, h(v["s_enc"]))
             self.assertIsNone(session._enc)
-        parsed = scp02.parse_initialize_update(scp02_response(b"\x00" * 8))
-        self.assertRaises(AuthError, scp02.SCP02Session(KEYS02, HOST_CHALLENGE).start, parsed)
+        for crypto in (b"\x00" * 8, scp02.card_cryptogram(h(SCP02_0001["s_enc"]), HOST_CHALLENGE, SCP02_RANDOM)):
+            # no cryptogram at all, or one computed over the 6 random bytes without the counter
+            parsed = scp02.parse_initialize_update(scp02_response(crypto))
+            self.assertRaises(AuthError, scp02.SCP02Session(KEYS02, HOST_CHALLENGE).start, parsed)
 
     def test_build_and_parse(self):
         self.assertEqual(scp02.build_initialize_update(0xFF, HOST_CHALLENGE), h("8050FF0008001122334455667700"))
@@ -172,7 +177,7 @@ class Scp02Tests(TestCase):
         self.assertEqual(parsed["key_version"], 0xFF)
         self.assertEqual(parsed["scp"], 2)
         self.assertEqual(parsed["sequence_counter"], h("0001"))
-        self.assertEqual(parsed["card_challenge"], CARD6)
+        self.assertEqual(parsed["card_challenge"], h("0001") + SCP02_RANDOM)
         resp = scp02_response(card_cryptogram02())
         self.assertRaises(DataError, scp02.parse_initialize_update, resp[:-1])
         self.assertRaises(DataError, scp02.parse_initialize_update, resp + b"\x00")
@@ -613,11 +618,9 @@ class ManagerTests(TestCase):
         card = gp.open(entry)
         self.assertEqual(ins_list(conn), [0xA4, 0xCA, 0x50, 0x82])
         self.assertEqual(conn.log[2], h("8050FF0008001122334455667700"))
-        # EXTERNAL AUTHENTICATE: C-MAC security level, MACed from the zero ICV
-        self.assertEqual(conn.log[3][:5], h("8482010010"))
-        fresh = scp02.SCP02Session(KEYS02, HOST_CHALLENGE)
-        fresh.s_mac = h(SCP02_0001["s_mac"])
-        self.assertEqual(conn.log[3], fresh._wrap(0x82, 0x01, 0x00, conn.log[3][5:13], 0))
+        # EXTERNAL AUTHENTICATE: C-MAC security level, MACed from the zero ICV,
+        # Le 256: the reference's bytes exactly
+        self.assertEqual(conn.log[3], h("8482010010") + h(SCP02_0001["host"]) + h(SCP02_0001["ext"]) + b"\x00")
         self.assertEqual(store.attempts("0A1B2C3D/0001"), 1)
         self.assertTrue(card.status is not None)
         card.close()
@@ -640,7 +643,7 @@ class ManagerTests(TestCase):
             gp.open(entry)
             self.fail("wrong keys must fail")
         except AuthError as e:
-            self.assertFalse("8bb6643c" in str(e))
+            self.assertFalse(SCP02_0001["card"][:8] in str(e))
         self.assertEqual(ins_list(conn), [0xA4, 0xCA, 0x50])
         self.assertEqual(store.attempts("0A1B2C3D/0001"), 1)
 
@@ -683,5 +686,5 @@ class ManagerTests(TestCase):
         conn = SpyConn([[b"", 0x90, 0x00], self.CPLC, [resp, 0x90, 0x00], [b"", 0x90, 0x00]])
         gp = manager.GPManager(conn, store=budget.MemoryAttemptStore(), challenge_bytes=lambda n: HOST_CHALLENGE[:n])
         gp.open(entry)
-        self.assertEqual(conn.log[3], h("8482010010") + h(SCP03["host"]) + h(SCP03["ext"][:16]))
+        self.assertEqual(conn.log[3], h("8482010010") + h(SCP03["host"]) + h(SCP03["ext"][:16]) + b"\x00")
         self.assertEqual(conn.log[2], h("8050020008001122334455667700"))
