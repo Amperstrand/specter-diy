@@ -454,8 +454,8 @@ class NtagCapTests(unittest.TestCase):
         self.assertEqual(result["blocks"], (len(image) + 4 + 239) // 240)
         self.assertEqual(vc.aids("app"), [NTAG_APPLET])
         self.assertEqual(vc.aids("loadfile"), [NTAG_PACKAGE])
-        # package | applet | instance | privileges (empty) | install parameters C9 00
-        data = h("07D2760000850101" + "08D276000085010101" + "08D276000085010101" + "00" + "02C900")
+        # package | applet | instance | privileges (three zero bytes, as the reference sends) | install parameters C9 00 | token length
+        data = h("07D2760000850101" + "08D276000085010101" + "08D276000085010101" + "03" + "000000" + "02C900" + "00")
         apdu = vc.sent(0xE6)[1]  # MACed: Lc counts the 8-byte SCP02 MAC that follows the data
         self.assertEqual(apdu[:6], h("84E60C00") + bytes([len(data) + 8, len(NTAG_PACKAGE)]))
         self.assertEqual(apdu[5:5 + len(data)], data)
