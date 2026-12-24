@@ -153,7 +153,9 @@ class VirtualCard(object):
     def sent(self, ins=None):
         return [a for a in self.log if ins is None or a[1] == ins]
 
-    def add_app(self, aid, package=None, lifecycle=0x03):
+    def add_app(self, aid, package=None, lifecycle=0x07):
+        """An application. 07 is SELECTABLE: installed and made selectable,
+        the only INSTALL for install this card answers."""
         self.entries.append({"aid": bytes(aid), "kind": "app", "lifecycle": lifecycle, "sd": ISD,
                              "priv": b"\x00", "version": (1, 0), "package": package})
         return self
