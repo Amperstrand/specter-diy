@@ -448,9 +448,9 @@ class LoaderTests(TestCase):
     APP = h("B00B5111CB01")
 
     def test_install_for_load(self):
-        self.assertEqual(loader.install_for_load_data(self.PKG, self.SD), h("05B00B5111CB08A0000001510000000000"))
+        self.assertEqual(loader.install_for_load_data(self.PKG, self.SD), h("05B00B5111CB08A000000151000000000000"))
         apdu_ = loader.install_for_load_apdu(self.PKG, self.SD)
-        self.assertEqual(apdu_[:5], h("80E6020011"))
+        self.assertEqual(apdu_[:5], h("80E6020012"))
         self.assertEqual(apdu_[-1:], b"\x00")
 
     def test_block_count(self):
@@ -472,15 +472,15 @@ class LoaderTests(TestCase):
         self.assertTrue(all(len(b[2]) <= 8 for b in blocks))
 
     def test_install_data(self):
-        self.assertEqual(loader.install_data(self.PKG, self.APP, self.APP), h("05B00B5111CB06B00B5111CB0106B00B5111CB0100" + "02C900"))
+        self.assertEqual(loader.install_data(self.PKG, self.APP, self.APP), h("05B00B5111CB06B00B5111CB0106B00B5111CB0100" + "02C90000"))
         self.assertEqual(loader.install_data(self.PKG, self.APP, self.APP, privileges=h("09")),
-                         h("05B00B5111CB06B00B5111CB0106B00B5111CB01010902C900"))
+                         h("05B00B5111CB06B00B5111CB0106B00B5111CB01010902C90000"))
         self.assertEqual(loader.install_data(self.PKG, self.APP, self.APP, install_params=h("AABBCC")),
-                         h("05B00B5111CB06B00B5111CB0106B00B5111CB0100" + "05C903AABBCC"))
+                         h("05B00B5111CB06B00B5111CB0106B00B5111CB0100" + "05C903AABBCC00"))
         self.assertEqual(loader.install_data(self.PKG, self.APP, self.APP, install_params=h("C903AABBCC")),
-                         h("05B00B5111CB06B00B5111CB0106B00B5111CB0100" + "05C903AABBCC"))
+                         h("05B00B5111CB06B00B5111CB0106B00B5111CB0100" + "05C903AABBCC00"))
         apdu_ = loader.install_apdu(self.PKG, self.APP, self.APP)
-        self.assertEqual(apdu_[:5], h("80E60C0018"))
+        self.assertEqual(apdu_[:5], h("80E60C0019"))
         self.assertRaises(DataError, loader.install_data, b"\x01", self.APP, self.APP)
 
     def test_refuses_before_transmitting(self):
