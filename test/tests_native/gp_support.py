@@ -221,11 +221,14 @@ class VirtualCard(object):
                 raise Refused(0x67, 0x00)
             self.seq = (self.seq + 1) & 0xFFFF
             seq = self.seq.to_bytes(2, "big")
+            # the card challenge is the sequence counter followed by six random
+            # bytes; both cryptograms are computed over all eight of them
+            challenge = seq + card
             pending = {"scp": 2, "s_enc": _derive02(keys["enc"], b"\x01\x82", seq),
                        "s_mac": _derive02(keys["mac"], b"\x01\x01", seq), "icv": ZERO8,
-                       "mac_len": 8, "host": host, "card": card}
-            card_crypto = _full_mac(pending["s_enc"], host + card)
-            response = b"\x00" * 10 + bytes([p1, 2]) + seq + card + card_crypto
+                       "mac_len": 8, "host": host, "card": challenge}
+            card_crypto = _full_mac(pending["s_enc"], host + challenge)
+            response = b"\x00" * 10 + bytes([p1, 2]) + challenge + card_crypto
         else:
             s16 = len(host) == 16
             if len(host) not in (8, 16) or s16 != (self.challenge_len == 16):

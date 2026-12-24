@@ -276,7 +276,7 @@ class VirtualCardTests(unittest.TestCase):
             mac_len = ch_len
             ext_auth = vc.sent(0x82)[0]
             self.assertEqual(ext_auth[:5], h("84820100") + bytes([2 * ch_len]))  # cryptogram + MAC
-            self.assertEqual(len(ext_auth), 5 + 2 * ch_len)
+            self.assertEqual(len(ext_auth), 6 + 2 * ch_len)  # Le 256 follows the MAC, as the reference sends it
             install_for_load = vc.sent(0xE6)[0]
             self.assertEqual(install_for_load[4], 17 + mac_len)
             self.assertTrue(all(a[0] == 0x84 for a in vc.log[4:]))

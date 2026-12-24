@@ -42,7 +42,11 @@ public class GpKat {
           for (int i = 0; i < 4; i++) { byte[] dd = new byte[16]; dd[0]=consts[i][0]; dd[1]=consts[i][1]; dd[2]=sc[0]; dd[3]=sc[1]; ks[i] = des3_cbc(dd, masters[i], new byte[8]); }
           String tag = H.formatHex(sc);
           p("scp02."+tag+".s_enc", ks[0]); p("scp02."+tag+".s_mac", ks[1]); p("scp02."+tag+".s_rmac", ks[2]); p("scp02."+tag+".s_dek", ks[3]);
-          byte[] cc = mac_3des(cat(host, card), ks[0], new byte[8]); byte[] hc = mac_3des(cat(card, host), ks[0], new byte[8]);
+          // The SCP02 card challenge is the sequence counter followed by six random bytes, and
+          // the counter is part of what both cryptograms are computed over: the reference reads
+          // sequence (2) + card challenge (8) from the INITIALIZE UPDATE response.
+          byte[] card8 = cat(sc, H.parseHex("8899AABBCCDD"));
+          byte[] cc = mac_3des(cat(host, card8), ks[0], new byte[8]); byte[] hc = mac_3des(cat(card8, host), ks[0], new byte[8]);
           p("scp02."+tag+".card_cryptogram", cc); p("scp02."+tag+".host_cryptogram", hc);
           byte[] m1 = mac_des_3des(ks[1], cat(H.parseHex("8482010010"), hc), new byte[8]); p("scp02."+tag+".cmac_ext_auth", m1);
           byte[] icv = des_ecb(m1, ks[1]); p("scp02."+tag+".icv1", icv);
