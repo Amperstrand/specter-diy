@@ -12,6 +12,7 @@ Both SeedKeeper and Satochip (and potentially MemoryCard) inherit from this clas
 import asyncio
 from gui.screens import Alert, Progress, PinScreen
 from .core import KeyStoreError, PinError
+from .ram import RAMKeyStore
 from platform import CriticalErrorWipeImmediately
 
 
