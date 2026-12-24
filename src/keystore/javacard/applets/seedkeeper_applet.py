@@ -368,7 +368,6 @@ class SeedKeeperApplet(SecureAppletBase):
                 
                 print("[SeedKeeper] MASTERSEED: masterseed_size=", masterseed_size, 
                       "wordlist=", wordlist, "entropy_size=", entropy_size)
-                print("[SeedKeeper] Entropy (hex):", ''.join('{:02x}'.format(b) for b in entropy))
                 mnemonic = bip39.mnemonic_from_bytes(entropy)
                 print("[SeedKeeper] Successfully converted to mnemonic")
                 return mnemonic
@@ -430,7 +429,6 @@ class SeedKeeperApplet(SecureAppletBase):
             
             print("[SeedKeeper] MASTERSEED: masterseed_size=", masterseed_size, 
                   "wordlist=", wordlist, "entropy_size=", entropy_size)
-            print("[SeedKeeper] Entropy (hex):", ''.join('{:02x}'.format(b) for b in entropy))
             mnemonic = bip39.mnemonic_from_bytes(entropy)
             print("[SeedKeeper] Successfully converted to mnemonic")
             return mnemonic
