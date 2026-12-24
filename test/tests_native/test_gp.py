@@ -502,19 +502,41 @@ class ExplicitOnlyTests(unittest.TestCase):
         self.assertIn("build_initialize_update", found)
         self.assertIn("GPManager", found)
 
+    # by name: the modules that run before the user has said anything. On
+    # this line there is no detector class — each keystore class probes its
+    # own card in is_available().
+    EARLY = ("main.py", os.path.join("keystore", "javacard", "__init__.py"),
+             os.path.join("keystore", "javacard_keystore.py"),
+             os.path.join("keystore", "memorycard.py"),
+             os.path.join("keystore", "satochip.py"), "test_mode.py")
+
     def test_boot_and_detect_paths_do_not_import_it(self):
-        # by name: the modules that run before the user has said anything
-        early = ["main.py", os.path.join("keystore", "javacard", "card_detector.py"),
-                 os.path.join("keystore", "javacard", "__init__.py"), "test_mode.py"]
-        for rel in early:
+        for rel in self.EARLY:
             full = os.path.join(REPO, "src", rel)
             with open(full, "r", encoding="utf-8") as f:
                 text = f.read()
             for token in self.TOKENS:
                 self.assertNotIn(token, text, "%s references %s" % (rel, token))
 
-    def test_detection_sends_selects_only(self):
-        from keystore.javacard.card_detector import CardDetector
+    # What only the card manager may send: its instructions (INITIALIZE
+    # UPDATE, GET DATA, DELETE, INSTALL, LOAD) and a SELECT of anything under
+    # the GP RID A000000003.
+    CARD_MANAGER_INS = (0x50, 0xE2, 0xE4, 0xE6, 0xE8, 0xCA)
+    GP_RID = b"\xA0\x00\x00\x00\x03"
+
+    @classmethod
+    def card_manager_commands(cls, apdus):
+        found = []
+        for apdu in apdus:
+            if apdu[1] in cls.CARD_MANAGER_INS:
+                found.append("INS %02X" % apdu[1])
+            elif apdu[1] == 0xA4 and apdu[5:5 + apdu[4]].startswith(cls.GP_RID):
+                found.append("SELECT under the GP RID")
+        return found
+
+    def test_detection_never_reaches_the_card_manager(self):
+        from keystore.memorycard import MemoryCard
+        from keystore.satochip import Satochip
 
         class Conn(object):
             T1_protocol = 1
@@ -532,14 +554,48 @@ class ExplicitOnlyTests(unittest.TestCase):
                 pass
 
             def transmit(self, apdu):
-                self.log.append(bytes(apdu))
+                apdu = bytes(apdu)
+                self.log.append(apdu)
+                # a SELECT is answered, everything else is refused
+                if apdu[1] == 0xA4:
+                    return [b"", 0x90, 0x00]
                 return [b"", 0x6A, 0x82]
 
-        conn = Conn()
-        detected = CardDetector(conn).detect_card_type()
-        self.assertEqual(detected, "unknown")
-        self.assertEqual(len(conn.log), 3)
-        self.assertTrue(all(a[:4] == b"\x00\xA4\x04\x00" for a in conn.log))
+        import time
+        # on the board `time` is utime; under CPython the probe's sleep_ms
+        # would raise before anything is sent
+        saved_sleep_ms = getattr(time, "sleep_ms", None)
+        time.sleep_ms = lambda ms: None
+        try:
+            for keystore in (MemoryCard, Satochip):
+                with self.subTest(keystore=keystore.__name__):
+                    conn = Conn()
+                    own = "connection" in vars(keystore)
+                    saved = vars(keystore).get("connection")
+                    keystore.connection = conn
+                    try:
+                        keystore.is_available()
+                    finally:
+                        if own:
+                            keystore.connection = saved
+                        else:
+                            del keystore.connection
+                    self.assertNotEqual([], conn.log, "the probe sent nothing")
+                    self.assertEqual([], self.card_manager_commands(conn.log))
+        finally:
+            if saved_sleep_ms is None:
+                del time.sleep_ms
+            else:
+                time.sleep_ms = saved_sleep_ms
+
+    def test_the_scan_sees_a_card_manager_command(self):
+        # the check must be able to fail
+        selects_card_manager = h("00A4040007A0000000030000")
+        install = h("84E60C00")
+        applet_selects_and_status = [h("00A40400085361746F6368697000"), h("003D000000")]
+        self.assertEqual(["SELECT under the GP RID"], self.card_manager_commands([selects_card_manager]))
+        self.assertEqual(["INS E6"], self.card_manager_commands([install]))
+        self.assertEqual([], self.card_manager_commands(applet_selects_and_status))
 
     def test_sessions_refuse_to_be_used_before_external_authenticate(self):
         from keystore.javacard.gp import scp02
