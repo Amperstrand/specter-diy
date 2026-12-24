@@ -513,6 +513,10 @@ class ExplicitOnlyTests(unittest.TestCase):
     def test_boot_and_detect_paths_do_not_import_it(self):
         for rel in self.EARLY:
             full = os.path.join(REPO, "src", rel)
+            # the test console leaves the release image: it is frozen from hil/
+            # in the HIL, debug and unix builds, so it is still an early path
+            if not os.path.exists(full) and os.path.exists(os.path.join(REPO, "hil", rel)):
+                full = os.path.join(REPO, "hil", rel)
             with open(full, "r", encoding="utf-8") as f:
                 text = f.read()
             for token in self.TOKENS:
