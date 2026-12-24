@@ -5,7 +5,7 @@ Three steps, each one authenticated command or a series of them:
   LOAD                    80 E8 <more> <n>  first block starts with
                           C4 | length of the image | image, in blocks
   INSTALL [for install]   80 E6 0C 00  len|package|len|applet|len|instance|
-                          len|privileges|len(parameters)|parameters|00
+                          03|privileges|len(parameters)|parameters|00
 Reference: GlobalPlatformPro GPSession.loadCapFile, P1_INSTALL_FOR_LOAD,
 buildInstallData. No leading byte count, no 04 00 prefix: both of those
 were in the applet-manager branch and are not in the specification.
@@ -88,7 +88,13 @@ def _iter_blocks(image, block_size, blocks):
 
 
 def install_data(package_aid, applet_aid, instance_aid, privileges=b"", install_params=b""):
-    """The INSTALL [for install and make selectable] data field."""
+    """The INSTALL [for install and make selectable] data field.
+
+    The privileges are always three bytes, closed with zeros: that is what
+    the reference sends, with or without a privilege (BitField.encode). A
+    J3R180 answers 6A80 to a zero-length field."""
+    if len(privileges) > 3:
+        raise DataError("privileges are one to three bytes")
     params = install_params
     if not params:
         params = encode_tlv(TAG_INSTALL_PARAMETERS, b"")
@@ -100,7 +106,7 @@ def install_data(package_aid, applet_aid, instance_aid, privileges=b"", install_
     return (_encode_aid(package_aid, "package AID")
             + _encode_aid(applet_aid, "applet AID")
             + _encode_aid(instance_aid, "instance AID")
-            + bytes([len(privileges)]) + bytes(privileges)
+            + b"\x03" + (bytes(privileges) + b"\x00\x00\x00")[:3]
             + encode_length(len(params)) + params
             + b"\x00")       # token length, see the module docstring
 

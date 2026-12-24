@@ -335,6 +335,9 @@ class VirtualCard(object):
             k = payload[pos]
             priv = payload[pos + 1:pos + 1 + k]
             pos += 1 + k
+            if len(priv) != 3:
+                # the reference sends three bytes, zero-closed; a J3R180 answers 6A80 to a shorter one
+                raise Refused(0x6A, 0x80)
             params = payload[pos + 1:pos + 1 + payload[pos]]
             pos += 1 + payload[pos]
             if (package not in self.aids("loadfile") or len(params) < 2
