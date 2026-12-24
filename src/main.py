@@ -93,8 +93,10 @@ def main(apps=None, network="main", keystore_cls=None):
         settings_path=settings_path,
         network=network,
     )
-    # HIL test mode (flag gate: simulator default on, production hardware
-    # off - config.py overrides; see docs/hil-architecture.md section 9)
+    # HIL test mode. The console lives in hil/ (test_mode.py, config.py) and
+    # is frozen only by manifests/hil.py, debug.py and unix.py, so it exists
+    # exactly in the images where hil/config.py turns it on. Release images
+    # (manifests/disco.py) have neither.
     try:
         import config
     except ImportError:
@@ -103,14 +105,19 @@ def main(apps=None, network="main", keystore_cls=None):
     if getattr(config, "hil_enabled", False):
         try:
             from test_mode import TestMode
-            _dbg('TestMode created')
-            specter.test_mode = TestMode(specter)
-        except Exception as e:
-            import uio, sys
-            buf = uio.StringIO()
-            sys.print_exception(e, buf)
-            _dbg('TestMode ctor THREW: ' + buf.getvalue()[:400])
+        except ImportError:
+            _dbg('hil_enabled is set, but this image has no test_mode module')
             specter.test_mode = None
+        else:
+            try:
+                _dbg('TestMode created')
+                specter.test_mode = TestMode(specter)
+            except Exception as e:
+                import uio, sys
+                buf = uio.StringIO()
+                sys.print_exception(e, buf)
+                _dbg('TestMode ctor THREW: ' + buf.getvalue()[:400])
+                specter.test_mode = None
     else:
         specter.test_mode = None
     _dbg('starting specter...')
