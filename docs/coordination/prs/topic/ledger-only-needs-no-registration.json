@@ -1,4 +1,0 @@
-{
- "role": "tooling",
- "about": "a pull request that changes the ledger alone needs no registration file; so the next change to the ledger removes stale files and ends the chain"
-}
