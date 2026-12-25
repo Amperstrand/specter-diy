@@ -230,7 +230,12 @@ def setup_native_stubs():
         utime.gmtime = _time.gmtime
 
     import shutil
-    _fw_platform = types.ModuleType("platform")
+    # one fake for the whole process, however many times this scaffolding runs:
+    # a module imported later must see the same classes as one imported earlier
+    _fw_platform = sys.modules.get("platform")
+    if not getattr(_fw_platform, "_is_native_support_fake", False):
+        _fw_platform = types.ModuleType("platform")
+        _fw_platform._is_native_support_fake = True
     if not hasattr(_fw_platform, "maybe_mkdir"):
         _fw_platform.maybe_mkdir = lambda path: os.makedirs(path, exist_ok=True)
         def _delete_recursively(path, include_self=False):
