@@ -41,8 +41,15 @@ def main(apps=None, network="main", keystore_cls=None):
 
     # define hosts - USB, QR, SDCard
     # each hosts gets it's own RAM folder for data
-    Host.SETTINGS_DIR = platform.fpath("/qspi/hosts")
-    Specter.SETTINGS_DIR = platform.fpath("/qspi/global")
+    # A board whose QSPI chip does not answer (JEDEC ID 00 00 00) has no
+    # /qspi mount: keep the settings on internal flash then.
+    try:
+        os.stat("/qspi")
+        storage_backend = "/qspi"
+    except OSError:
+        storage_backend = "/flash"
+    Host.SETTINGS_DIR = platform.fpath(storage_backend + "/hosts")
+    Specter.SETTINGS_DIR = platform.fpath(storage_backend + "/global")
     hosts = [
         USBHost(rampath + "/usb"),
         QRHost(rampath + "/qr"),
