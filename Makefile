@@ -125,7 +125,7 @@ frozen-import-smoke: unix
 test: unix frozen-import-smoke
 	cd test && ../$(TARGET_DIR)/micropython_unix run_tests.py
 	cd test && ../$(TARGET_DIR)/micropython_unix run_gp_tests.py
-	cd test && ../$(TARGET_DIR)/micropython_unix run_import_smoke.py
+	cd test && ../$(TARGET_DIR)/micropython_unix run_wallet_smoke.py
 
 all: mpy-cross disco unix
 

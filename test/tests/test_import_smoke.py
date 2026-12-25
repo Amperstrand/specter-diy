@@ -12,7 +12,7 @@ class ImportSmokeTest(unittest.TestCase):
 
     Written for the MicroPython runner (make test): no f-strings.
 
-    Runs in its own interpreter (test/run_import_smoke.py). Importing the
+    Runs in its own interpreter (test/run_wallet_smoke.py). Importing the
     wallet takes about 1.3 MB of the engine's 2 MB heap, and the main suite
     has less than that left by the time its tests have loaded.
     """
