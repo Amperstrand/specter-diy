@@ -13,13 +13,16 @@ From all three it writes docs/coordination/LEDGER.md: the lines, the decisions
 and every open pull request in one place.
 
     python3 tools/line_ledger.py render     rewrite LEDGER.md, print the flags
+                                            (--head <branch>: as once that pull request lands)
     python3 tools/line_ledger.py check      exit 1 on what should stop a merge
     python3 tools/line_ledger.py --json     the same reading as JSON
 
 check judges, on a pull_request event, that pull request alone: it has a
 registration file, and the line it stands on resolves and is not superseded.
-With --head <branch> it judges the pull request with that head. On every run
-it judges the registry itself.
+One pull request needs no file: one that changes nothing under docs/ but
+coordination/ - the ledger itself, registered by what it is. With --head
+<branch> it judges the pull request with that head. On every run it judges the
+registry itself.
 
 Needs the gh CLI, authenticated, and nothing else outside the standard library.
 """
@@ -44,6 +47,15 @@ DONE = ("success", "skipped", "neutral")
 
 REGISTRATION_HINT = ('add docs/coordination/prs/<head-branch>.json with '
                      '{"role": "topic", "about": "one line"} - see docs/coordination/README.md')
+# As GitHub names the directory in a pull request's list of files.
+COORD_PREFIX = "docs/coordination/"
+
+
+def ledger_only(files):
+    """Whether a pull request changes nothing outside docs/coordination/: the ledger itself.
+    It is registered by what it is - it cannot carry work on a line -, so it needs no file.
+    Files unknown is not a pass."""
+    return bool(files) and all(f.startswith(COORD_PREFIX) for f in files)
 
 
 # --- the registry, as written -------------------------------------------------
@@ -147,11 +159,13 @@ def collect(registry, registrations, open_prs, tips):
     for pr in sorted(open_prs, key=lambda p: p["number"]):
         entry = registrations.get(pr["headRefName"])
         line = (entry or {}).get("line") or resolve_line(pr["baseRefName"], by_branch, head_to_pr)
+        files = [f["path"] for f in pr.get("files") or [] if f.get("path")]
         rows.append({
             "number": pr["number"], "head": pr["headRefName"], "base": pr["baseRefName"],
             "title": pr.get("title", ""), "draft": bool(pr.get("isDraft")),
             "checks": checks_state(pr.get("statusCheckRollup")),
             "registered": entry is not None,
+            "ledger_only": entry is None and ledger_only(files), "files": files,
             "role": (entry or {}).get("role"),
             "about": (entry or {}).get("about", ""),
             "line": line, "line_role": by_branch[line]["role"] if line else None,
@@ -159,7 +173,7 @@ def collect(registry, registrations, open_prs, tips):
     flags = {"unregistered": [], "no_line": [], "superseded_line": [], "parked": [],
              "stale_registration": [], "branch_missing": []}
     for row in rows:
-        if not row["registered"]:
+        if not row["registered"] and not row["ledger_only"]:
             flags["unregistered"].append(row["number"])
         if not row["line"]:
             flags["no_line"].append(row["number"])
@@ -185,10 +199,27 @@ def collect(registry, registrations, open_prs, tips):
             "prs": rows, "flags": flags}
 
 
+def after_landing(snap, head):
+    """The reading as it will be once the pull request with this head has landed: that pull
+    request is not in it. For a pull request that changes the ledger alone, which carries the
+    file that describes the state without it. Nothing else is guessed: what else closes with
+    it is GitHub's to say, and the next render shows it."""
+    row = next((r for r in snap["prs"] if r["head"] == head), None)
+    if row is None:
+        return snap
+    out = dict(snap)
+    out["prs"] = [r for r in snap["prs"] if r is not row]
+    out["lines"] = [dict(line, open_prs=line["open_prs"] - 1) if line["branch"] == row["line"] else line
+                    for line in snap["lines"]]
+    out["flags"] = {name: [n for n in numbers if n != row["number"]]
+                    for name, numbers in snap["flags"].items()}
+    return out
+
+
 def snapshot(registry, registrations):
     """The reading as GitHub has it now."""
     repo = registry["repo"]
-    fields = "number,headRefName,baseRefName,isDraft,title,statusCheckRollup"
+    fields = "number,headRefName,baseRefName,isDraft,title,statusCheckRollup,files"
     open_prs = gh_json("pr", "list", "-R", repo, "--state", "open", "--limit", "300", "--json", fields)
     tips = {}
     for line in registry["lines"]:
@@ -243,7 +274,8 @@ def render(snap):
         out.append("| #%d | `%s` | `%s` | %s | %s | %s | %s |" % (
             row["number"], row["head"], row["base"],
             ("`%s` (%s)" % (row["line"], row["line_role"])) if row["line"] else "no registered line",
-            (row["role"] or "unregistered") + (", draft" if row["draft"] else ""), row["checks"], row["title"]))
+            (row["role"] or ("ledger" if row["ledger_only"] else "unregistered"))
+            + (", draft" if row["draft"] else ""), row["checks"], row["title"]))
     out += ["", "## Flags", ""]
     said = False
     for name, numbers in sorted(snap["flags"].items()):
@@ -273,7 +305,9 @@ def judge(snap, registry, registrations, head):
     if row is None:
         return ["no open pull request has the head branch %s" % head]
     problems = []
-    if not row["registered"]:
+    if not row["registered"] and row["ledger_only"]:
+        pass    # the ledger itself: registered by what it is
+    elif not row["registered"]:
         problems.append("pull request #%d (%s -> %s) has no registration file: %s"
                         % (row["number"], head, row["base"], REGISTRATION_HINT))
     if not row["line"]:
@@ -303,7 +337,7 @@ def main(argv=None):
         return 1 if problems else 0
 
     if args.command == "render":
-        text = render(snap)
+        text = render(after_landing(snap, args.head) if args.head else snap)
         with open(args.out or LEDGER, "w") as f:
             f.write(text)
         print(text)
@@ -317,6 +351,10 @@ def main(argv=None):
             head = event["pull_request"]["head"]["ref"]
     if head:
         problems += judge(snap, registry, registrations, head)
+        row = next((r for r in snap["prs"] if r["head"] == head), None)
+        if row and row["ledger_only"]:
+            print("pull request #%d changes %s alone: it is registered by what it is, and needs no file"
+                  % (row["number"], COORD_PREFIX))
     for problem in problems:
         print("PROBLEM: " + problem)
     flags = flag_lines(snap)
