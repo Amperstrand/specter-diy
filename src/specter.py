@@ -163,12 +163,21 @@ class Specter:
         # TODO: show some screen here if none are available
         while keystore_cls is None:
             for keystore in self.keystores:
-                if keystore.is_available():
-                    keystore_cls = keystore
-                    break
-            # if none are available just wait for it
-            # if keystore_cls is None:
-            #     await asyncio.sleep_ms(50)
+                # A card-floor error (wedged or desynced session) raises out
+                # of is_available() and used to kill all of setup: error
+                # screen, loop teardown, silent REPL. Retry instead - the
+                # applet recovers on a fresh session (closeChannel randomizes
+                # keys only; openChannel has no prior-state gate).
+                try:
+                    if keystore.is_available():
+                        keystore_cls = keystore
+                        break
+                except Exception:
+                    pass
+            # yield to the scheduler while waiting for a keystore
+            # (upstream left this as a TODO: a tight loop starved the event loop)
+            if keystore_cls is None:
+                await asyncio.sleep_ms(50)
         self.keystore = keystore_cls()
 
     async def setup(self):
