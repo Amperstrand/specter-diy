@@ -25,7 +25,8 @@ comes from GitHub when the tool runs.
 4. If the work needs a new line: stop. It takes the owner's word, and the line
    is written into `lines.json` in the same session.
 5. When your change moves what `LEDGER.md` says, run `render` and commit it
-   with the change.
+   with the change. A bundle that lands topics removes their registration
+   files; a file whose pull request is gone is reported as stale.
 
 ## A registration file
 
