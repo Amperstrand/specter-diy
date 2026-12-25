@@ -28,6 +28,17 @@ falls back to reading a stale console log).
 - `test_vpcd_tier.py` — vpcd-tier bridge assertions (ATR shape, secure
   channel echo/random/pubkey, duplicate-channel invalidation).
 
+## The image the device tier needs
+
+The test console lives in `hil/` (`test_mode.py`, and the `config.py` that
+turns it on). Only `manifests/hil.py`, `manifests/debug.py` and
+`manifests/unix.py` freeze it; `bin/specter-diy.bin` carries neither, so a
+release build has no console at all. Images that do:
+
+- `make debug` — the bench image as before (`bin/debug.bin`).
+- `make hil` — the release boot with the console (`bin/specter-diy-hil.bin`),
+  built in its own directory so a later `make disco` cannot pick it up.
+
 ## Device-tier transport contract (2026-11-15 hardening)
 
 - The daemon log is `<ISO-ts> b'…repr…'` per line; TestMode emits
