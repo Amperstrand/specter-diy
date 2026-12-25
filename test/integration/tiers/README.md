@@ -52,6 +52,25 @@ release build has no console at all. Images that do:
   held-place failure message contains the word "acquired" too — substring
   matching once produced a false lease signal).
 
+## The lease, signed (device tier)
+
+The place is the lock (`f469-specter-film` on the coordinator); the bench's
+convention decides who holds it, for what, and where to ask - see
+conwrt-bench `docs/labgrid-coordination.md`. In short:
+
+- Hold under a signed identity, so `labgrid-client who` answers who, why,
+  how long, and where to ask:
+
+      LG_USERNAME='<project>#<issue-or-session>~est=<30m|2h>~<short purpose>' \
+        labgrid-usb-gate console-start     # acquires, starts the console daemon
+
+  The tier runs under the same `LG_USERNAME`; it never stops the daemon and
+  never releases a hold it did not make.
+- Held by someone else: the tier refuses to run. Queue
+  (`labgrid-client reserve --wait name=f469-specter-film`), or ask the holder
+  to yield on the issue named in its tag.
+- Unsigned, the tier refuses too.
+
 ## Capability vocabulary (needs markers)
 
 - `needs("a", "b")` — ALL capabilities required; missing any → clean skip.

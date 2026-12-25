@@ -172,6 +172,34 @@ class DryBench:
         raise NotImplementedError("dry tier has no real card keys")
 
 
+# The bench's hold convention (conwrt-bench docs/labgrid-coordination.md,
+# "Identify and release your holds"): <project>#<issue-or-session>~est=<30m|2h>~
+# <short purpose>. The janitor parses est=; a lane that wants the board asks
+# the holder on the issue named in the tag. An unsigned hold - bare user@host -
+# answers neither who-why nor how-long.
+IDENT_RE = re.compile(r"^[^#~\s]+#[^#~\s]+~est=\d+[mh]~\S+$")
+
+
+def bench_identity():
+    """This lane's signed identity (LG_USERNAME); fails the run when unsigned."""
+    ident = os.environ.get("LG_USERNAME", "")
+    if not IDENT_RE.match(ident):
+        pytest.fail("device tier: the hold must be signed. Set\n"
+                    "  LG_USERNAME='<project>#<issue-or-session>~est=<30m|2h>"
+                    "~<short purpose>'\n"
+                    f"got {ident!r}")
+    return ident
+
+
+def bench_holder(place=None):
+    """Who holds a place, as `labgrid-client show` prints it; '' when free."""
+    out = sh(f"labgrid-client -x {COORDINATOR} -p {place or DEVICE_PLACE} "
+             f"show 2>/dev/null")
+    m = re.search(r"^\s*acquired:\s*(.+)$", out, re.M)
+    holder = m.group(1).strip() if m else ""
+    return "" if holder == "None" else holder
+
+
 class DeviceBench:
     """Full integration: console daemon FIFO -> TestMode on the F469."""
 
@@ -182,11 +210,20 @@ class DeviceBench:
         self._lease()
 
     def _lease(self):
-        # Go through the USB gate — checks health, coordinates with console daemon
-        gate = "/home/ubuntu/conwrt-bench/tools/labgrid-usb-gate.sh"
-        result = sh(f"bash {gate} console-stop 2>/dev/null")
-        # Then acquire clean
-        sh(f"labgrid-client -x {COORDINATOR} -p {DEVICE_PLACE} release 2>/dev/null")
+        # Nothing here stops a daemon or releases another lane's hold: the
+        # console daemon keeps its own hold while it runs, and the place is
+        # read first. Signed hold only, and the device tier only ever
+        # releases what it acquired itself.
+        me = bench_identity()
+        holder = bench_holder()
+        if holder == me:
+            self._leased = False  # ours already (the console daemon's)
+            return
+        if holder:
+            pytest.fail(f"{DEVICE_PLACE} is held by {holder!r}. Not touching "
+                        f"it. Queue with `labgrid-client reserve --wait "
+                        f"name={DEVICE_PLACE}`, or ask the holder to yield on "
+                        f"the issue named in its tag.")
         proc = subprocess.run(
             ["labgrid-client", "-x", COORDINATOR, "-p", DEVICE_PLACE,
              "acquire"], capture_output=True, text=True, timeout=60)
