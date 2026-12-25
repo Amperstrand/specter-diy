@@ -192,12 +192,18 @@ def bench_identity():
 
 
 def bench_holder(place=None):
-    """Who holds a place, as `labgrid-client show` prints it; '' when free."""
+    """Who holds a place, as its signed identity; '' when free.
+
+    `labgrid-client show` prints the holder as <host>/<user>. The signed
+    identity is the user part.
+    """
     out = sh(f"labgrid-client -x {COORDINATOR} -p {place or DEVICE_PLACE} "
              f"show 2>/dev/null")
     m = re.search(r"^\s*acquired:\s*(.+)$", out, re.M)
     holder = m.group(1).strip() if m else ""
-    return "" if holder == "None" else holder
+    if holder in ("", "None"):
+        return ""
+    return holder.split("/", 1)[1] if "/" in holder else holder
 
 
 class DeviceBench:

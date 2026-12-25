@@ -13,8 +13,10 @@ OTHER = "ccid#101~est=30m~t1-retry-probe"
 
 
 def _show(holder):
+    # labgrid prints the holder as <host>/<user>
+    acquired = f"ai-legion-small/{holder}" if holder else "None"
     return "Place 'f469-specter-film':\n  comment: x\n  matches:\n    a/b/*\n" \
-           f"  acquired: {holder}\n  acquired resources:\n  created: x\n"
+           f"  acquired: {acquired}\n  acquired resources:\n  created: x\n"
 
 
 class _Proc:
@@ -29,8 +31,13 @@ def test_holder_is_the_signed_identity(monkeypatch):
 
 
 def test_free_place_has_no_holder(monkeypatch):
-    monkeypatch.setattr(conftest, "sh", lambda cmd: _show("None"))
+    monkeypatch.setattr(conftest, "sh", lambda cmd: _show(""))
     assert conftest.bench_holder() == ""
+
+
+def test_the_host_in_front_of_the_holder_is_not_the_identity(monkeypatch):
+    monkeypatch.setattr(conftest, "sh", lambda cmd: _show(OTHER))
+    assert conftest.bench_holder() == OTHER
 
 
 @pytest.mark.parametrize("ident", ["", "root", "specter-diy", "specter-diy#240",
@@ -65,7 +72,7 @@ def test_a_free_place_is_acquired_and_released_by_the_tier(monkeypatch):
 
     def fake_sh(cmd, timeout=90):
         cmds.append(cmd)
-        return _show("None")
+        return _show("")
 
     monkeypatch.setattr(conftest, "sh", fake_sh)
     monkeypatch.setattr(conftest.subprocess, "run", lambda *a, **kw: _Proc())
