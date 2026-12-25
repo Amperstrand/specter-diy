@@ -40,10 +40,8 @@ jobs:
             libsdl2-dev \
             pkg-config
       - run: pip install pytest embit
-      # make test (frozen-import-smoke) segfaults on runners — pre-existing
-      # base-branch red (m2-device-test since ≥2026-11-18, run 44354740994);
-      # owned by the M2 line and visible via test.yml on this same PR.
-      # The sim tier here: build the unix port + run the tier battery.
+      # The sim tier's one assertion runs `make test` itself; this step
+      # builds the unix port first so that run is the suites, not the build.
       - name: Build unix port
         run: make unix
       - name: Tier battery (sim parametrization)

@@ -50,6 +50,16 @@ class TestSignShape:
             assert sig and len(sig) >= 8, f"signature {i} degenerate"
 
 
+@pytest.mark.needs("sim-suite")
+class TestSimTier:
+    """The one thing the sim tier asserts: the unix port's own suites are
+    green. Without it every test skips there and a green run means nothing."""
+
+    def test_the_unix_port_suites_are_green(self, backend):
+        st = backend.status()
+        assert st["sim_suite"] is True, st.get("sim_tail")
+
+
 @pytest.mark.needs("firmware")
 class TestDeviceOnly:
     def test_watchdog_alive(self, backend):

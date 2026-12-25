@@ -11,7 +11,7 @@ falls back to reading a stale console log).
 | --backend= | transport | speed | verifies |
 |---|---|---|---|
 | `dry` | canned reply shapes inline in conftest (MOCK — no APDU logic yet) | ms | test/parse code + the verifier control (see below) |
-| `sim` | micropython_unix (`make test` path) | s | app logic on the unix port |
+| `sim` | micropython_unix (`make test` path) | min | the unix port's own suites (`make test`) are green; it has no card transport, so the card tests skip |
 | `vpcd` | pyscard → pcscd → vpcd reader → vicc adapter → jCardSim applet classes | sub-s | real applet code behind the same pcscd API the cardman tier uses (L2, 2026-11-15) |
 | `cardman` | host pcscd → CardMan 3121 → J3R180 | s | real applet ↔ real client protocol (pending cardbench bless; skips cleanly) |
 | `device` | console daemon FIFO → TestMode on the F469 | ~2-5s/op | full firmware integration + real card + real GUI stack |

@@ -652,10 +652,15 @@ class VpcdBench:
 
 
 class SimBench:
-    """Unix-port app simulator (make test path)."""
+    """The wallet on the unix port - the engine that ships it.
+
+    It has no card transport, so every card test skips here. Its one
+    assertion is the sim-suite capability: the unix port's own suites
+    (make test) are green.
+    """
 
     name = "sim"
-    provides = {"logic"}
+    provides = {"logic", "sim-suite"}
 
     def satochip_get_status(self):
         """GET_STATUS (INS 0x3C) via the Satochip channel or plaintext."""
@@ -680,8 +685,17 @@ class SimBench:
                 "fingerprint": None}
 
     def status(self):
-        out = sh(f"cd {REPO_ROOT} && make test 2>&1 | tail -2")
-        return {"sim_suite": "OK" in out, "connected": None,
+        # make stops at the first suite that fails, so its exit status says it
+        try:
+            proc = subprocess.run(["make", "test"], cwd=REPO_ROOT,
+                                  capture_output=True, text=True, timeout=900)
+            out = proc.stdout + proc.stderr
+            green = proc.returncode == 0
+        except subprocess.TimeoutExpired:
+            out, green = "make test timed out", False
+        return {"sim_suite": green,
+                "sim_tail": "\n".join(out.splitlines()[-15:]),
+                "connected": None,
                 "unlocked": None, "card_inserted": None, "fingerprint": None}
 
     def pin(self, pin):
