@@ -67,6 +67,35 @@ In `lines.json`, one entry per branch that carries work:
 | `superseded` | replaced by the line in `superseded_by`. A pull request on it fails the check. |
 | `legacy` | an older line. No new work. Pull requests on it are parked, and said so. |
 
+## The job, until it is in `test.yml`
+
+The job below is what `CI` runs. The session that wrote this ledger could not
+push it: its token has no `workflow` scope, and GitHub refuses a push that
+creates or changes a file under `.github/workflows/`. Until someone who can
+adds it, the check is run by hand (`python3 tools/line_ledger.py check --head
+<branch>`), and nothing is red without it. It belongs in `.github/workflows/test.yml`,
+as a job beside `native-tests` and `tests`:
+
+```yaml
+  line-ledger:
+    name: The line ledger
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: The pull request is registered, and stands on a line that is live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/line_ledger.py check
+```
+
+It judges the pull request it runs on, and nothing else: it fails for a pull
+request without a registration file, for one that stands on no registered
+line, and for one on a `superseded` line.
+
 ## What the check fails on
 
 For the pull request it runs on, and nothing else:
