@@ -14,3 +14,4 @@ from .test_hil_manifest import *
 from .test_javacard_util import *
 from .test_keystore import *
 from .test_secret_prints import *
+from .test_line_ledger import *
