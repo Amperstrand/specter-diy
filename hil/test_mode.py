@@ -172,8 +172,7 @@ class TestMode:
             self.uart.write(b"[TestMode] ALIVE T5\r\n"); import main as _m; _m._dbg('[T] command loop RUNNING, banner written')
 
         while self.running:
-            if self._wdt is not None:
-                self._wdt.feed()
+            self._feed_wdt()
             try:
                 # Try to read from stdin using uselect (MicroPython)
                 try:
@@ -244,6 +243,16 @@ class TestMode:
                 self._uart_write("[TestMode] CmdLoop error: " + str(e))
                 await asyncio.sleep_ms(100)
     
+    def _feed_wdt(self):
+        """Feed the hardware watchdog.
+
+        The command loop feeds once per iteration, but it awaits a command
+        for that command's whole duration. A command that waits in a loop
+        feeds inside its loop, or the IWDG reboots the board mid-command.
+        """
+        if self._wdt is not None:
+            self._wdt.feed()
+
     async def _process_command(self, cmd):
         """Process a single command.
 
@@ -307,7 +316,6 @@ class TestMode:
                 while len(rargs) < 4:
                     rargs.append(None)
                 await self._cmd_fb_dump(*rargs)
-                await self._cmd_fb_dump()
             elif cmd == "TEST_WIPE_SECRETS":
                 await self._cmd_wipe_secrets()
             elif cmd == "TEST_REBOOT":
@@ -393,7 +401,8 @@ class TestMode:
         w = getattr(config, "fb_width", 800)
         h = getattr(config, "fb_height", 480)
         # region: TEST_FB_DUMP:x,y,w,h crops in memory-layout coords
-        # (480-wide portrait); yields per chunk so the loop stays alive
+        # (480-wide portrait); a full dump is minutes on the wire, so it
+        # feeds the watchdog and yields per chunk
         if x is not None and y is not None and rw and rh:
             x0, y0, x1, y1 = x, y, x + rw, y + rh
         else:
@@ -413,6 +422,7 @@ class TestMode:
                     self._event("fb", seq=emitted, argb="".join(buf))
                     emitted += 1
                     buf = []
+                    self._feed_wdt()
                     await _aio2.sleep_ms(0)
         if buf:
             self._event("fb", seq=emitted, argb="".join(buf))
@@ -532,6 +542,7 @@ class TestMode:
         timeout_ms = 30000
         elapsed = 0
         while elapsed < timeout_ms:
+            self._feed_wdt()
             ks = self.find_javacard_keystore()
             if ks and ks.is_ready:
                 self._respond("OK:ready")
