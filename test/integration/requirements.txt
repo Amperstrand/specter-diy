@@ -1,1 +1,3 @@
 requests
+# independent AES/DES/CMAC oracle for the host-side GlobalPlatform tests
+pycryptodome>=3.20

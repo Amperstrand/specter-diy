@@ -11,6 +11,8 @@ sys.path.append(str((ROOT / "../f469-disco/libs/common").resolve()))
 sys.path.append(str((ROOT / "../f469-disco/libs/unix").resolve()))
 sys.path.append(str((ROOT / "../f469-disco/usermods/udisplay_f469/display_unixport").resolve()))
 sys.path.append(str((ROOT / "../f469-disco/tests").resolve()))
+# the test console lives in hil/ since it left the release image
+sys.path.append(str((ROOT / "../hil").resolve()))
 
 # uncomment if import issues
 #print("Import priotisation:")
