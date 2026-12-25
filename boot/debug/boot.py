@@ -30,7 +30,7 @@ pyb.ExtInt(pyb.Pin('B1'), pyb.ExtInt.IRQ_FALLING, pyb.Pin.PULL_NONE, pwrcb)
 # configure usb from start if you want, 
 # otherwise will be configured after PIN
 # pyb.usb_mode("VCP+MSC") # debug mode with USB and mounted storages from start
-# pyb.usb_mode("VCP") # debug mode with USB from start
+pyb.usb_mode("VCP")  # D8: enables UART3 output on ST-Link VCP (proven v2.2.4/v2.2.5)
 # disable at start
 # pyb.usb_mode(None)
 # os.dupterm(None,0)
@@ -43,4 +43,4 @@ platform.bootloader_locked = False
 platform.build_type = "debug"
 
 # uncomment to run some custom main:
-pyb.main("hardwaretest.py")
+# pyb.main("apdu_survey.py")

@@ -33,6 +33,16 @@ class SpecterError(BaseError):
     NAME = "Specter error"
 
 
+def _dbg(msg):
+    # direct UART3 write (same channel as main.py's _dbg); plain print()
+    # targets the unbridged USB CDC and is invisible on the bench console
+    try:
+        import pyb
+        pyb.UART(3, 115200).write(("[SP] " + msg + "\r\n").encode())
+    except Exception:
+        pass
+
+
 class Specter:
     """Specter class.
     Call .start() method to register in the event loop
@@ -114,12 +124,16 @@ class Specter:
 
     def start(self):
         # register battery monitor (runs every 3 seconds)
+        _dbg('[T] start: battery cb')
         self.gui.set_battery_callback(get_battery_status, 3000)
         # start the GUI
+        _dbg('[T] start: gui.start')
         self.gui.start()
         # register coroutines for all hosts
+        _dbg('[T] start: hosts')
         for host in self.hosts:
             host.start(self)
+        _dbg('[T] start: asyncio.run(setup)')
         asyncio.run(self.setup())
 
     async def handle_exception(self, exception, next_fn):
@@ -163,16 +177,37 @@ class Specter:
         # TODO: show some screen here if none are available
         while keystore_cls is None:
             for keystore in self.keystores:
-                if keystore.is_available():
-                    keystore_cls = keystore
-                    break
-            # if none are available just wait for it
-            # if keystore_cls is None:
-            #     await asyncio.sleep_ms(50)
+                # A card-floor error (wedged or desynced session) raises out
+                # of is_available() and used to kill all of setup: error
+                # screen, loop teardown, silent REPL. Retry instead - the
+                # applet recovers on a fresh session (closeChannel randomizes
+                # keys only; openChannel has no prior-state gate).
+                try:
+                    if keystore.is_available():
+                        keystore_cls = keystore
+                        break
+                except Exception:
+                    pass
+            # yield to the scheduler while waiting for a keystore
+            # (upstream left this as a TODO: a tight loop starved the event loop)
+            if keystore_cls is None:
+                await asyncio.sleep_ms(50)
         self.keystore = keystore_cls()
 
     async def setup(self):
+        _dbg('[T] setup: entered')
         try:
+            # start TestMode before keystore selection so it's responsive
+            # even while the app waits for a card
+            _dbg('[T] setup: test_mode attr = %s' % (hasattr(self, 'test_mode') and self.test_mode is not None))
+            if hasattr(self, 'test_mode') and self.test_mode is not None:
+                try:
+                    import asyncio
+                    self._tm_task = asyncio.create_task(self.test_mode._command_loop())
+                    _dbg('[T] test mode task created')
+                except Exception as e:
+                    _dbg('[T] FAILED create task: %s' % e)
+
             # check if the user already selected the keystore class
             if self.keystore is None:
                 await self.select_keystore()
