@@ -1,0 +1,78 @@
+{
+ "repo": "Amperstrand/specter-diy",
+ "roadmap_issue": 90,
+ "lines": [
+  {
+   "branch": "upstream-master",
+   "role": "base",
+   "since": "2026-12-25",
+   "note": "Upstream master (ddef2c3) plus the track: eleven topics, each its own branch, merged in bundle/all (#76). Nothing of it has run on a device."
+  },
+  {
+   "branch": "m2-device-test",
+   "role": "frozen",
+   "since": "2026-12-25",
+   "note": "The M line at fea7f09: what the flashed device descends from, and the fallback if the track fails on hardware. The same work as the track by content, without the four upstream security fixes."
+  },
+  {
+   "branch": "feature/hil",
+   "role": "frozen",
+   "since": "2026-12-25",
+   "note": "The HIL line (P6). Its card-manager chain and boot-import fix are in the track; its framebuffer-dump and labgrid work (#43) is not (D3)."
+  },
+  {
+   "branch": "rebase-upstream-v1.10.5",
+   "role": "legacy",
+   "note": "The trunk as of 2026-11. No new work."
+  },
+  {
+   "branch": "m1-t1-usart",
+   "role": "legacy",
+   "note": "The M1/M2 line of 2026-11. No new work."
+  },
+  {
+   "branch": "hardwareintheloop",
+   "role": "legacy",
+   "note": "The March line. No new work."
+  },
+  {
+   "branch": "master",
+   "role": "legacy",
+   "note": "The fork's default branch. No work is built on it."
+  }
+ ],
+ "decisions": [
+  {
+   "id": "D1",
+   "state": "decided",
+   "decided": "2026-12-25",
+   "question": "Which line is the base for the port: m2-device-test, feature/hil, or upstream-master with the track?",
+   "answer": "upstream-master with the track (#76).",
+   "why": "It holds what the other two lines hold, plus four upstream security fixes (ddef2c3, ab1109f, c27c24f, 803b795); each topic is reviewable alone; and it is the line upstream candidates can come from. m2-device-test stays frozen as the reference the device descends from."
+  },
+  {
+   "id": "D2",
+   "state": "open",
+   "since": "2026-12-25",
+   "question": "Does m2-campaign-arc take the frozen M line (#57), or wait until the track has run on a device?"
+  },
+  {
+   "id": "D3",
+   "state": "open",
+   "since": "2026-12-25",
+   "question": "The HIL line's own work (#43: flag-gated events, framebuffer dumps, labgrid) is not in the track. Carve it into a topic, or drop it?"
+  },
+  {
+   "id": "D4",
+   "state": "open",
+   "since": "2026-12-25",
+   "question": "The 2026-11 M1/M2 and cardbench pull requests (#21, #41, #42, #48, #49) and the spikes (#46, #60): carve what they still hold into topics, or close them?"
+  },
+  {
+   "id": "D5",
+   "state": "open",
+   "since": "2026-12-25",
+   "question": ".gitmodules still names diybitcoinhardware/f469-disco while the pinned commits live on Amperstrand's fork, so a plain clone cannot build. Which URL does the base line carry?"
+  }
+ ]
+}
