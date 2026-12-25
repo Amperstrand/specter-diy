@@ -192,12 +192,20 @@ def bench_identity():
 
 
 def bench_holder(place=None):
-    """Who holds a place, as `labgrid-client show` prints it; '' when free."""
-    out = sh(f"labgrid-client -x {COORDINATOR} -p {place or DEVICE_PLACE} "
-             f"show 2>/dev/null")
-    m = re.search(r"^\s*acquired:\s*(.+)$", out, re.M)
-    holder = m.group(1).strip() if m else ""
-    return "" if holder == "None" else holder
+    """Who holds a place - the user `labgrid-client who` names; '' when free.
+
+    `who` gives the user and the host in their own columns. `show` joins the
+    two into one `<host>/<user>` word (labgrid 26 on the F469 bench prints
+    `acquired: ai-legion-small/specter-diy#240~est=5h~hil-campaign-photos`),
+    and a signed identity may itself carry a slash - read that way, the device
+    tier took its own hold for another lane's and refused to run.
+    """
+    out = sh(f"labgrid-client -x {COORDINATOR} who 2>/dev/null")
+    for line in out.splitlines():
+        cols = line.split()
+        if len(cols) >= 3 and cols[2] == (place or DEVICE_PLACE):
+            return "" if cols[0] == "None" else cols[0]
+    return ""
 
 
 class DeviceBench:

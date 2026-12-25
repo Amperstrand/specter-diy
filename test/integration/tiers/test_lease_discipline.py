@@ -10,11 +10,21 @@ import conftest
 
 ME = "specter-diy#240~est=6h~hil-campaign"
 OTHER = "ccid#101~est=30m~t1-retry-probe"
+HOST = "ai-legion-small"
 
 
-def _show(holder):
-    return "Place 'f469-specter-film':\n  comment: x\n  matches:\n    a/b/*\n" \
-           f"  acquired: {holder}\n  acquired resources:\n  created: x\n"
+def _who(*rows):
+    """`labgrid-client who` output, as the bench coordinator prints it: one row
+    per held place, the user and the host in their own columns. A free place
+    has no row."""
+    out = "User                                        Host             Place              Changed                   \n"
+    for user, host, place in rows:
+        out += f"{user:<44} {host:<16} {place:<18} 2026-12-25 15:05:30.872458\n"
+    return out
+
+
+def _ours(user, *others):
+    return _who(*others, (user, HOST, conftest.DEVICE_PLACE))
 
 
 class _Proc:
@@ -24,12 +34,28 @@ class _Proc:
 
 
 def test_holder_is_the_signed_identity(monkeypatch):
-    monkeypatch.setattr(conftest, "sh", lambda cmd: _show(ME))
+    cmds = []
+
+    def fake_sh(cmd, timeout=90):
+        cmds.append(cmd)
+        return _ours(ME, ("root", "ai-legion", "android-emulator"))
+
+    monkeypatch.setattr(conftest, "sh", fake_sh)
     assert conftest.bench_holder() == ME
+    assert len(cmds) == 1 and " who " in cmds[0], "the holder is read from `who`"
+
+
+def test_a_signed_identity_with_a_slash_is_one_user(monkeypatch):
+    slash = "amperstrand-ops/x#1~est=30m~slash-in-project"
+    monkeypatch.setattr(conftest, "sh", lambda cmd: _ours(slash))
+    assert conftest.bench_holder() == slash
 
 
 def test_free_place_has_no_holder(monkeypatch):
-    monkeypatch.setattr(conftest, "sh", lambda cmd: _show("None"))
+    monkeypatch.setattr(conftest, "sh", lambda cmd: _who())
+    assert conftest.bench_holder() == ""
+    monkeypatch.setattr(conftest, "sh",
+                        lambda cmd: _who(("root", "ai-legion", "ws3915i-79b1")))
     assert conftest.bench_holder() == ""
 
 
@@ -49,7 +75,7 @@ def test_signed_identity_passes(monkeypatch):
 
 def test_a_place_another_lane_holds_is_left_alone(monkeypatch):
     monkeypatch.setenv("LG_USERNAME", ME)
-    monkeypatch.setattr(conftest, "sh", lambda cmd: _show(OTHER))
+    monkeypatch.setattr(conftest, "sh", lambda cmd: _ours(OTHER))
 
     def no_acquire(*a, **kw):
         raise AssertionError("acquire must not be run against a held place")
@@ -65,7 +91,7 @@ def test_a_free_place_is_acquired_and_released_by_the_tier(monkeypatch):
 
     def fake_sh(cmd, timeout=90):
         cmds.append(cmd)
-        return _show("None")
+        return _who()
 
     monkeypatch.setattr(conftest, "sh", fake_sh)
     monkeypatch.setattr(conftest.subprocess, "run", lambda *a, **kw: _Proc())
@@ -82,7 +108,7 @@ def test_the_daemon_s_hold_is_kept(monkeypatch):
 
     def fake_sh(cmd, timeout=90):
         cmds.append(cmd)
-        return _show(ME)
+        return _ours(ME)
 
     monkeypatch.setattr(conftest, "sh", fake_sh)
 
