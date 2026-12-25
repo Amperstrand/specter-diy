@@ -22,11 +22,18 @@ comes from GitHub when the tool runs.
 3. Open the pull request with its registration file. The `line-ledger` job in
    CI (in `.github/workflows/test.yml`) fails without one, and says so;
    `python3 tools/line_ledger.py check --head <branch>` is the same check.
+   One kind of pull request needs no file: one that changes nothing outside
+   this directory. The ledger itself is registered by what it is, and the
+   check asks only which line it stands on. That is also how a stale file goes:
+   the next change to the ledger removes it.
 4. If the work needs a new line: stop. It takes the owner's word, and the line
    is written into `lines.json` in the same session.
 5. When your change moves what `LEDGER.md` says, run `render` and commit it
    with the change. A bundle that lands topics removes their registration
-   files; a file whose pull request is gone is reported as stale.
+   files; a file whose pull request is gone is reported as stale. When the
+   pull request changes the ledger alone, render with `--head <branch>`: the
+   file then says the state once that pull request has landed, and does not
+   list it.
 
 ## A registration file
 
