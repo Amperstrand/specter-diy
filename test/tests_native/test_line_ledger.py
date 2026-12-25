@@ -187,5 +187,63 @@ class JudgeAndRender(unittest.TestCase):
         self.assertNotIn("stale_registration", text)
 
 
+class LedgerOnly(unittest.TestCase):
+    """A pull request that changes the ledger alone is registered by what it is."""
+
+    def setUp(self):
+        reg = registry(line("main", "base"), line("gone", "superseded", superseded_by="main"))
+        prs = [
+            pr(4, "topic/ledger-only", "main", files=[{"path": "docs/coordination/LEDGER.md"},
+                                                      {"path": "docs/coordination/prs/x.json"}]),
+            pr(5, "topic/ledger-and-code", "main", files=[{"path": "docs/coordination/LEDGER.md"},
+                                                          {"path": "src/main.py"}]),
+            pr(6, "topic/unknown-files", "main"),
+            pr(7, "topic/ledger-on-gone", "gone", files=[{"path": "docs/coordination/README.md"}]),
+        ]
+        self.snap = line_ledger.collect(reg, {}, prs, {"main": tip(), "gone": None})
+        self.snap["read_at"] = "2026-12-25 10:00 UTC"
+
+    def test_it_needs_no_registration_file(self):
+        self.assertEqual(line_ledger.judge(self.snap, None, None, "topic/ledger-only"), [])
+
+    def test_a_pull_request_that_changes_anything_else_still_needs_one(self):
+        problems = line_ledger.judge(self.snap, None, None, "topic/ledger-and-code")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("#5", problems[0])
+        self.assertIn("docs/coordination/prs/", problems[0])
+
+    def test_files_unknown_is_not_a_pass(self):
+        problems = line_ledger.judge(self.snap, None, None, "topic/unknown-files")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("#6", problems[0])
+
+    def test_the_line_it_stands_on_is_still_judged(self):
+        problems = line_ledger.judge(self.snap, None, None, "topic/ledger-on-gone")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("superseded line gone", problems[0])
+
+    def test_the_rendering_says_what_it_is_and_flags_the_others(self):
+        text = line_ledger.render(self.snap)
+        self.assertIn("| #4 | `topic/ledger-only` | `main` | `main` (base) | ledger | none | "
+                      "pull request 4 |", text)
+        self.assertIn("- **unregistered** (2): #5, #6", text)
+
+    def test_rendered_for_the_pull_request_itself_it_is_not_listed(self):
+        after = line_ledger.after_landing(self.snap, "topic/ledger-only")
+        self.assertEqual([r["number"] for r in after["prs"]], [5, 6, 7])
+        self.assertEqual([(l["branch"], l["open_prs"]) for l in after["lines"]], [("main", 2), ("gone", 1)])
+        self.assertEqual(line_ledger.render(after).count("| #4 |"), 0)
+        self.assertIn("## Open pull requests (3)", line_ledger.render(after))
+        self.assertEqual(line_ledger.render(self.snap).count("| #4 |"), 1, "the reading is not changed")
+
+    def test_a_head_no_pull_request_has_changes_nothing(self):
+        self.assertIs(line_ledger.after_landing(self.snap, "nothing/here"), self.snap)
+
+    def test_a_flag_of_the_pull_request_goes_with_it(self):
+        after = line_ledger.after_landing(self.snap, "topic/unknown-files")
+        self.assertEqual(after["flags"]["unregistered"], [5])
+        self.assertEqual(self.snap["flags"]["unregistered"], [5, 6])
+
+
 if __name__ == "__main__":
     unittest.main()
