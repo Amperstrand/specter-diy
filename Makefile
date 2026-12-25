@@ -25,6 +25,7 @@ endif
 FROZEN_MANIFEST_DISCO ?= ../../../../manifests/disco.py
 FROZEN_MANIFEST_DEBUG ?= ../../../../manifests/debug.py
 FROZEN_MANIFEST_UNIX ?= ../../../../manifests/unix.py
+FROZEN_MANIFEST_HIL ?= ../../../../manifests/hil.py
 DEBUG ?= 0
 USE_DBOOT ?= 0
 GIT_INFO ?= src/git_info.py
@@ -68,6 +69,25 @@ disco: $(TARGET_DIR) mpy-cross $(MPY_DIR)/ports/stm32 git-info
         $(TARGET_DIR)/specter-diy.bin && \
         cp $(MPY_DIR)/ports/stm32/build-STM32F469DISC/firmware.hex \
                 $(TARGET_DIR)/specter-diy.hex
+
+# disco board with the HIL console (hil/ is frozen only by manifests/hil.py).
+# Its own build directory: a later `make disco` must never pick up HIL frozen content.
+hil: $(TARGET_DIR) mpy-cross $(MPY_DIR)/ports/stm32 git-info
+	@echo Building HIL firmware
+	make -C $(MPY_DIR)/ports/stm32 \
+        BOARD=$(BOARD) \
+        FLAVOR=$(FLAVOR) \
+        USE_DBOOT=$(USE_DBOOT) \
+        USER_C_MODULES=$(USER_C_MODULES) \
+        FROZEN_MANIFEST=$(FROZEN_MANIFEST_HIL) \
+        BUILD=build-$(BOARD)-hil \
+        DEBUG=$(DEBUG) \
+        CFLAGS_EXTRA="$(MPY_CFLAGS)" && \
+	arm-none-eabi-objcopy -O binary \
+        $(MPY_DIR)/ports/stm32/build-$(BOARD)-hil/firmware.elf \
+        $(TARGET_DIR)/specter-diy-hil.bin && \
+        cp $(MPY_DIR)/ports/stm32/build-$(BOARD)-hil/firmware.hex \
+                $(TARGET_DIR)/specter-diy-hil.hex
 
 # disco board with bitcoin library
 debug: $(TARGET_DIR) mpy-cross $(MPY_DIR)/ports/stm32 git-info
@@ -118,5 +138,10 @@ clean:
 		BOARD=$(BOARD) \
 		USER_C_MODULES=$(USER_C_MODULES) \
 		FROZEN_MANIFEST=$(FROZEN_MANIFEST_DISCO) clean
+	make -C $(MPY_DIR)/ports/stm32 \
+		BOARD=$(BOARD) \
+		BUILD=build-$(BOARD)-hil \
+		USER_C_MODULES=$(USER_C_MODULES) \
+		FROZEN_MANIFEST=$(FROZEN_MANIFEST_HIL) clean
 
-.PHONY: all clean git-info frozen-import-smoke
+.PHONY: all clean git-info frozen-import-smoke hil
