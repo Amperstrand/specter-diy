@@ -80,6 +80,23 @@ class HilManifestTest(TestCase):
         self.assertIn("FROZEN_MANIFEST=$(FROZEN_MANIFEST_DISCO)", disco)
         self.assertNotIn("hil", disco)
 
+    def test_make_debug_uses_its_own_build_directory(self):
+        # debug freezes more than disco. In one shared build directory the
+        # frozen content is not re-frozen when the manifest shrinks, so
+        # `make debug` then `make disco` left the debug image as the release.
+        makefile = (ROOT / "Makefile").read_text()
+        targets = dict(re.findall(r"^([a-z-]*):.*?\n(.*?)(?=\n\n|\Z)", makefile, re.S | re.M))
+        debug, disco = targets["debug"], targets["disco"]
+        self.assertIn("FROZEN_MANIFEST=$(FROZEN_MANIFEST_DEBUG)", debug)
+        self.assertIn("BUILD=build-$(BOARD)-debug", debug)
+        self.assertIn("build-$(BOARD)-debug/firmware", debug)
+        self.assertNotIn("debug", disco)
+        # the target parser above folds clean: into all: (a recipe-less
+        # target ends one newline short), so the clean rule is read whole
+        self.assertIn("BUILD=build-$(BOARD)-debug \\\n"
+                      "\t\tUSER_C_MODULES=$(USER_C_MODULES) \\\n"
+                      "\t\tFROZEN_MANIFEST=$(FROZEN_MANIFEST_DEBUG) clean", makefile)
+
 
 if __name__ == "__main__":
     for name in ("disco.py", "debug.py", "unix.py"):

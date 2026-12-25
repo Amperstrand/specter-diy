@@ -98,12 +98,13 @@ debug: $(TARGET_DIR) mpy-cross $(MPY_DIR)/ports/stm32 git-info
         USE_DBOOT=$(USE_DBOOT) \
         USER_C_MODULES=$(USER_C_MODULES) \
         FROZEN_MANIFEST=$(FROZEN_MANIFEST_DEBUG) \
+        BUILD=build-$(BOARD)-debug \
         DEBUG=$(DEBUG) \
         CFLAGS_EXTRA="$(MPY_CFLAGS)" && \
 	arm-none-eabi-objcopy -O binary \
-        $(MPY_DIR)/ports/stm32/build-STM32F469DISC/firmware.elf \
+        $(MPY_DIR)/ports/stm32/build-$(BOARD)-debug/firmware.elf \
         $(TARGET_DIR)/debug.bin && \
-	cp $(MPY_DIR)/ports/stm32/build-STM32F469DISC/firmware.hex \
+	cp $(MPY_DIR)/ports/stm32/build-$(BOARD)-debug/firmware.hex \
         $(TARGET_DIR)/debug.hex
 
 
@@ -143,5 +144,10 @@ clean:
 		BUILD=build-$(BOARD)-hil \
 		USER_C_MODULES=$(USER_C_MODULES) \
 		FROZEN_MANIFEST=$(FROZEN_MANIFEST_HIL) clean
+	make -C $(MPY_DIR)/ports/stm32 \
+		BOARD=$(BOARD) \
+		BUILD=build-$(BOARD)-debug \
+		USER_C_MODULES=$(USER_C_MODULES) \
+		FROZEN_MANIFEST=$(FROZEN_MANIFEST_DEBUG) clean
 
 .PHONY: all clean git-info frozen-import-smoke hil
