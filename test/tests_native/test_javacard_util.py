@@ -4,7 +4,8 @@ Unit tests for JavaCard utility functions.
 These tests verify the utility functions that will be extracted
 from the JavaCard keystore implementations during refactoring.
 
-Run with: python3 test/run_tests.py
+Run with: python3 test/run_native_tests.py (the CPython runner; the
+MicroPython suite is left out of it on purpose, its 2 MB heap is nearly full)
 """
 from unittest import TestCase
 import hashlib
@@ -217,11 +218,12 @@ class PathToBytesTest(TestCase):
 class PinExceptionHandlingTest(TestCase):
     """Tests for handle_pin_iso_exception() utility function."""
     
-    def test_bricked_card_9c0c(self):
-        """Test 9C0C status word raises CriticalError."""
+    def test_pin_blocked_9c0c_is_puk_recoverable(self):
+        """9C0C: the PIN is blocked - a PinError the PUK can recover, not a wipe."""
         try:
             from keystore.javacard.util import handle_pin_iso_exception
             from keystore.javacard.applets.applet import ISOException
+            from keystore.core import PinError
             from platform import CriticalErrorWipeImmediately
             
             e = ISOException("9c0c")
@@ -229,15 +231,18 @@ class PinExceptionHandlingTest(TestCase):
             
             self.assertEqual(attempts, 0)
             self.assertTrue(should_raise)
-            self.assertIsInstance(exc, type(CriticalErrorWipeImmediately("")))
+            self.assertIsInstance(exc, PinError)
+            self.assertNotIsInstance(exc, CriticalErrorWipeImmediately)
+            self.assertIn("PUK", str(exc))
         except ImportError:
             self.skipTest("handle_pin_iso_exception not yet implemented")
     
-    def test_bricked_card_6983(self):
-        """Test 6983 status word raises CriticalError."""
+    def test_pin_blocked_6983_is_puk_recoverable(self):
+        """6983: the PIN is blocked - a PinError the PUK can recover, not a wipe."""
         try:
             from keystore.javacard.util import handle_pin_iso_exception
             from keystore.javacard.applets.applet import ISOException
+            from keystore.core import PinError
             from platform import CriticalErrorWipeImmediately
             
             e = ISOException("6983")
@@ -245,7 +250,9 @@ class PinExceptionHandlingTest(TestCase):
             
             self.assertEqual(attempts, 0)
             self.assertTrue(should_raise)
-            self.assertIsInstance(exc, type(CriticalErrorWipeImmediately("")))
+            self.assertIsInstance(exc, PinError)
+            self.assertNotIsInstance(exc, CriticalErrorWipeImmediately)
+            self.assertIn("PUK", str(exc))
         except ImportError:
             self.skipTest("handle_pin_iso_exception not yet implemented")
     
