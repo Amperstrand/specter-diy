@@ -18,7 +18,7 @@
    "branch": "feature/hil",
    "role": "frozen",
    "since": "2026-12-25",
-   "note": "The HIL line (P6). Its card-manager chain and boot-import fix are in the track; its framebuffer-dump and labgrid work (#43) is not (D3)."
+   "note": "The HIL line (P6). Its card-manager chain and boot-import fix are in the track; its framebuffer-dump and labgrid work (#43) is not: #43 stays parked, and a piece of it becomes a topic when a device session asks for it (D3, decided 2026-12-26)."
   },
   {
    "branch": "rebase-upstream-v1.10.5",
@@ -52,15 +52,19 @@
   },
   {
    "id": "D2",
-   "state": "open",
-   "since": "2026-12-25",
-   "question": "Does m2-campaign-arc take the frozen M line (#57), or wait until the track has run on a device?"
+   "state": "decided",
+   "question": "Does m2-campaign-arc take the frozen M line (#57), or wait until the track has run on a device?",
+   "decided": "2026-12-26",
+   "answer": "#57 waits: it stays parked and registered until the base line has run on a device.",
+   "why": "The owner's word (2026-12-26). The frozen line is the reference the device descends from, not a line to promote from; once the base line has run on a device, the campaign arc is built on the base line."
   },
   {
    "id": "D3",
-   "state": "open",
-   "since": "2026-12-25",
-   "question": "The HIL line's own work (#43: flag-gated events, framebuffer dumps, labgrid) is not in the track. Carve it into a topic, or drop it?"
+   "state": "decided",
+   "question": "The HIL line's own work (#43: flag-gated events, framebuffer dumps, labgrid) is not in the track. Carve it into a topic, or drop it?",
+   "decided": "2026-12-26",
+   "answer": "#43 stays parked. A piece of it is carved into a topic on the base line when a device session asks for that piece.",
+   "why": "The owner's word (2026-12-26). Nothing needs the whole of it; each piece is one topic when it is asked for."
   },
   {
    "id": "D4",
@@ -70,9 +74,11 @@
   },
   {
    "id": "D5",
-   "state": "open",
-   "since": "2026-12-25",
-   "question": ".gitmodules still names diybitcoinhardware/f469-disco while the pinned commits live on Amperstrand's fork, so a plain clone cannot build. Which URL does the base line carry?"
+   "state": "decided",
+   "question": ".gitmodules still names diybitcoinhardware/f469-disco while the pinned commits live on Amperstrand's fork, so a plain clone cannot build. Which URL does the base line carry?",
+   "decided": "2026-12-26",
+   "answer": "https://github.com/Amperstrand/f469-disco.",
+   "why": "The owner's word (2026-12-26). The pinned commits are on the fork and not upstream (f469-disco dee2d96 is advertised by the fork only), so this is the URL a plain clone builds from. A pull request that goes upstream restores the upstream URL, once upstream has the commits."
   }
  ]
 }
