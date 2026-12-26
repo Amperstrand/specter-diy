@@ -44,3 +44,4 @@ The base line is `upstream-master`. New work is built on it and nowhere else.
 ## Flags
 
 - **parked** (9): #21, #41, #42, #43, #46, #48, #49, #57, #60
+- **stale_registration** (1): `topic/ledger-ci-job`

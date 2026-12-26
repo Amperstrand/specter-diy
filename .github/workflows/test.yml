@@ -26,6 +26,20 @@ jobs:
           python3 run_native_tests.py
           python3 -m compileall ../src ../test
 
+  line-ledger:
+    name: The line ledger
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: The pull request is registered, and stands on a line that is live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/line_ledger.py check
+
   tests:
     # MicroPython's Unix frozen-import smoke test segfaults on Ubuntu 26.04.
     # Pin the last verified runner until that compatibility issue is fixed.
