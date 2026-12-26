@@ -2,6 +2,7 @@ from .core import KeyStoreError, PinError
 from .javacard_keystore import JavaCardKeyStore
 from .javacard.applets.seedkeeper_applet import SeedKeeperApplet
 from .javacard.applets.applet import AppletException
+from .javacard.applets.seedkeeper_securechannel import SecureChannelError
 import asyncio
 from gui.screens import Alert, Menu, Progress
 
@@ -174,7 +175,7 @@ class SeedKeeper(JavaCardKeyStore):
             self.set_mnemonic(mnemonic, "")
             print('[BootTrace][SeedKeeper] Mnemonic loaded successfully')
             
-        except AppletException as e:
+        except (AppletException, SecureChannelError) as e:
             # Failed to load mnemonic - show error and let boot continue to init menu
             await self.show(Alert('Error', 'Failed to load key from card:\n%s' % str(e)))
             # is_ready stays False since fingerprint is not set
@@ -279,7 +280,7 @@ class SeedKeeper(JavaCardKeyStore):
             mnemonic = self.applet.get_bip39_secret(secret_id=selected['id'], secret_type=selected['type'])
             self.set_mnemonic(mnemonic, "")
             
-        except AppletException as e:
+        except (AppletException, SecureChannelError) as e:
             await self.show(Alert('Error', 'Failed to load key from card:\n%s' % str(e)))
             return False
         
@@ -315,7 +316,9 @@ class SeedKeeper(JavaCardKeyStore):
             if menuitem == 255:
                 return False
             elif menuitem == 0:
-                await self.load_mnemonic()
+                # load_mnemonic() shows the error itself when it fails
+                if not await self.load_mnemonic():
+                    return False
                 await self.show(
                     Alert("Success!", "Your key is loaded from SeedKeeper.", button_text="OK")
                 )

@@ -1,0 +1,4 @@
+{
+ "role": "topic",
+ "about": "the two SeedKeeper review-debt fixes of issue #52 with their native tests: the storage menu honours a failed load, the secure channel fails closed on a malformed card response; carved from #21"
+}
