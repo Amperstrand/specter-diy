@@ -1,6 +1,6 @@
 # The line ledger
 
-generated 2026-12-26 11:49 UTC by tools/line_ledger.py from lines.json, prs/ and GitHub (DO NOT EDIT)
+generated 2026-12-26 12:09 UTC by tools/line_ledger.py from lines.json, prs/ and GitHub (DO NOT EDIT)
 
 The base line is `upstream-master`. New work is built on it and nowhere else.
 
@@ -8,13 +8,13 @@ The base line is `upstream-master`. New work is built on it and nowhere else.
 
 | branch | role | tip | last commit | open PRs | note |
 |---|---|---|---|---|---|
-| `upstream-master` | base | 95c57cf | 2026-12-26 | 0 | Upstream master (ddef2c3) plus the track: eleven topics, each its own branch, merged in bundle/all (#76). Nothing of it has run on a device. |
+| `upstream-master` | base | 115963d | 2026-12-26 | 0 | Upstream master (ddef2c3) plus the track: eleven topics, each its own branch, merged in bundle/all (#76). Nothing of it has run on a device. |
 | `m2-device-test` | frozen | fea7f09 | 2026-12-25 | 1 | The M line at fea7f09: what the flashed device descends from, and the fallback if the track fails on hardware. The same work as the track by content, without the four upstream security fixes. |
 | `feature/hil` | frozen | 564510f | 2026-11-26 | 0 | The HIL line (P6). Its card-manager chain and boot-import fix are in the track; its framebuffer-dump and labgrid work (#43) is not: #43 stays parked, and a piece of it becomes a topic when a device session asks for it (D3, decided 2026-12-26). |
 | `rebase-upstream-v1.10.5` | legacy | 5d7f502 | 2026-11-26 | 1 | The trunk as of 2026-11. No new work. |
-| `m1-t1-usart` | legacy | a49d8e3 | 2026-11-18 | 4 | The M1/M2 line of 2026-11. No new work. |
+| `m1-t1-usart` | legacy | a49d8e3 | 2026-11-18 | 0 | The M1/M2 line of 2026-11. No new work. |
 | `hardwareintheloop` | legacy | 3f20875 | 2026-03-24 | 1 | The March line. No new work. |
-| `master` | legacy | 8c1d2fd | 2026-11-14 | 2 | The fork's default branch. No work is built on it. |
+| `master` | legacy | 8c1d2fd | 2026-11-14 | 0 | The fork's default branch. No work is built on it. |
 
 ## Decisions
 
@@ -26,21 +26,15 @@ The base line is `upstream-master`. New work is built on it and nowhere else.
 | D4 | open | The 2026-11 M1/M2 and cardbench pull requests (#21, #41, #42, #48, #49) and the spikes (#46, #60): carve what they still hold into topics, or close them? |  |
 | D5 | decided 2026-12-26 | .gitmodules still names diybitcoinhardware/f469-disco while the pinned commits live on Amperstrand's fork, so a plain clone cannot build. Which URL does the base line carry? | https://github.com/Amperstrand/f469-disco. |
 
-## Open pull requests (9)
+## Open pull requests (3)
 
 | PR | head | base | stands on | role | checks | title |
 |---|---|---|---|---|---|---|
 | #21 | `seedkeeper` | `hardwareintheloop` | `hardwareintheloop` (legacy) | legacy | red | Add SeedKeeper keystore support |
-| #41 | `m2-seedkeeper` | `m1-t1-usart` | `m1-t1-usart` (legacy) | legacy | green | M2: SeedKeeper client — #22 EEPROM-corruption handling (typed CardStateError, no retry storm) + native repro |
-| #42 | `m2-satochip` | `m1-t1-usart` | `m1-t1-usart` (legacy) | legacy | green | M2: Satochip client vs applet v0.16-0.1 — conformance, factory_reset, deprecated-INS purge |
-| #48 | `cardbench/m2-satochip-v014-fixes` | `m2-satochip` | `m1-t1-usart` (legacy) | legacy, draft | green | Satochip client: v0.14 silicon conformance fixes (M2, backend #2 evidence) |
-| #49 | `cardbench/m2-seedkeeper-store-side` | `m2-seedkeeper` | `m1-t1-usart` (legacy) | legacy, draft | green | SeedKeeper client: store-side (setup + import_secret) + transport contract fixes (M2) |
 | #57 | `m2-device-test` | `m2-campaign-arc` | `m2-device-test` (frozen) | promotion | green | M2 device line: dual-version Satochip client, boot-detection order, ucryptolib guard, UART two-pass read (device-proven 2026-11-16) |
-| #46 | `docs/roadmap` | `master` | `master` (legacy) | legacy | green | docs: JAVACARD-ROADMAP mirror (issue #45) — M0-M3 status table, gates, testing layers, HIL track |
-| #60 | `hil-spike/trace-console` | `master` | `master` (legacy) | legacy | green | hil: trace console for the STM32F469 Discovery board and GCC 13 build fixes |
 | #43 | `feature/hil` | `rebase-upstream-v1.10.5` | `rebase-upstream-v1.10.5` (legacy) | legacy | green | P6: HIL revival — flag-gated firmware events, framebuffer dumps, labgrid seat with bench-restore, self-hosted CI |
 
 ## Flags
 
-- **parked** (9): #21, #41, #42, #43, #46, #48, #49, #57, #60
-- **stale_registration** (3): `keystore/seedkeeper-on-the-base-line`, `test/satochip-v016-tests-docs-and-bench-scripts`, `topic/ledger-ci-job`
+- **parked** (3): #21, #43, #57
+- **stale_registration** (10): `cardbench/m2-satochip-v014-fixes`, `cardbench/m2-seedkeeper-store-side`, `docs/roadmap`, `hil-spike/trace-console`, `keystore/seedkeeper-on-the-base-line`, `keystore/seedkeeper-review-debt`, `m2-satochip`, `m2-seedkeeper`, `test/satochip-v016-tests-docs-and-bench-scripts`, `topic/ledger-ci-job`

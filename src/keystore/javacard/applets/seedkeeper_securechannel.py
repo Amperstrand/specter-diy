@@ -26,6 +26,13 @@ IV_SIZE = 16
 MAC_SIZE = 20
 AES_CBC = 2
 
+
+class SecureChannelError(Exception):
+    """A card response that does not match the secure channel's envelope."""
+
+    pass
+
+
 def recover_pubkey_from_sig(coordx, sig_der, msg_prefix=b''):
     """Recover the full compressed pubkey from an x-only coord + self-signature.
 
@@ -284,7 +291,11 @@ class SeedKeeperSecureChannel:
 
     def decrypt_response(self, encrypted_response: bytes) -> bytes:
         """
-        Decrypt card's encrypted response.
+        Decrypt a card response envelope: IV(16) + data_size(2) + ciphertext.
+
+        The card's response carries no MAC, only the request does, so there
+        is nothing to verify. The envelope is rejected instead unless it
+        matches the wire format exactly (issue #52).
         
         Args:
             encrypted_response: Raw encrypted response from card
@@ -292,17 +303,32 @@ class SeedKeeperSecureChannel:
         Returns:
             Decrypted plaintext response
         
-        Note: Card responses don't include MAC verification.
+        Raises:
+            SecureChannelError: If the envelope is malformed
         """
-        # 1. Parse: IV(16) + data_size(2) + ciphertext
-        card_iv = encrypted_response[:16]
-        data_size = int.from_bytes(encrypted_response[16:18], 'big')
-        ciphertext = encrypted_response[18:18+data_size]
-        
-        # 2. Decrypt with AES-CBC
-        cipher = aes(self.aes_key, AES_CBC, card_iv)
-        plaintext = cipher.decrypt(ciphertext)
-        
-        # 3. Unpad and return
-        return pkcs7_unpad(plaintext)
+        try:
+            # 1. Parse: IV(16) + data_size(2) + ciphertext, nothing more
+            if len(encrypted_response) < 18:
+                raise ValueError(
+                    "response shorter than the IV(16)+size(2) header")
+            card_iv = encrypted_response[:16]
+            data_size = int.from_bytes(encrypted_response[16:18], 'big')
+            if data_size == 0 or (data_size % AES_BLOCK) != 0:
+                raise ValueError(
+                    "ciphertext size %d is not a positive multiple of %d"
+                    % (data_size, AES_BLOCK))
+            if len(encrypted_response) != 18 + data_size:
+                raise ValueError(
+                    "envelope length %d does not match declared ciphertext "
+                    "size %d" % (len(encrypted_response), data_size))
+            ciphertext = encrypted_response[18:]
+
+            # 2. Decrypt with AES-CBC
+            cipher = aes(self.aes_key, AES_CBC, card_iv)
+            plaintext = cipher.decrypt(ciphertext)
+
+            # 3. Unpad and return
+            return pkcs7_unpad(plaintext)
+        except (ValueError, IndexError) as e:
+            raise SecureChannelError("malformed card response: %s" % e)
 

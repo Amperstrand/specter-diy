@@ -145,7 +145,9 @@ def setup_native_stubs():
         "DevSettings",
     ]:
         if not hasattr(screens, _name):
-            setattr(screens, _name, type(_name, (), {}))
+            setattr(screens, _name, type(_name, (), {
+                "__init__": lambda self, *args, **kwargs: None,
+            }))
 
     _ensure_submodule("gui.screens", "mnemonic", {
         "ExportMnemonicScreen": type("ExportMnemonicScreen", (), {}),
