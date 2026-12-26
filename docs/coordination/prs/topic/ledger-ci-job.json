@@ -1,4 +1,0 @@
-{
- "role": "tooling",
- "about": "the line-ledger job in CI: tools/line_ledger.py check on every push and pull request"
-}

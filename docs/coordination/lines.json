@@ -66,12 +66,14 @@
    "answer": "#43 stays parked. A piece of it is carved into a topic on the base line when a device session asks for that piece.",
    "why": "The owner's word (2026-12-26). Nothing needs the whole of it; each piece is one topic when it is asked for."
   },
-  {
-   "id": "D4",
-   "state": "open",
-   "since": "2026-12-25",
-   "question": "The 2026-11 M1/M2 and cardbench pull requests (#21, #41, #42, #48, #49) and the spikes (#46, #60): carve what they still hold into topics, or close them?"
-  },
+   {
+    "id": "D4",
+    "state": "decided",
+    "question": "The 2026-11 M1/M2 and cardbench pull requests (#21, #41, #42, #48, #49) and the spikes (#46, #60): carve what they still hold into topics, or close them?",
+    "decided": "2026-12-26",
+    "answer": "Both, pull request by pull request: #41 landed as #99 (the SeedKeeper keystore and its tests), #42 as #100 (its tests, notes and bench scripts), #21 as #99 and #101 (the keystore, then its two review-debt fixes of issue #52; its branch is deleted). #48, #49, #46 and #60 are closed as they stand.",
+    "why": "The owner's word (2026-12-26, in the interviews of that day, the last one after #21 was re-checked). The base line needs the keystore and its tests; what the closed pull requests still hold alone stays reachable in them, to be carved one piece at a time when a session asks for it."
+   },
   {
    "id": "D5",
    "state": "decided",
