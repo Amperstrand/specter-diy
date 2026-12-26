@@ -1,4 +1,0 @@
-{
- "role": "fix",
- "about": "the device tier reads the holder as the user part of what labgrid prints (<host>/<user>), so it no longer sees its own place as another lane's"
-}

@@ -1,6 +1,6 @@
 # The line ledger
 
-generated 2026-12-26 07:16 UTC by tools/line_ledger.py from lines.json, prs/ and GitHub (DO NOT EDIT)
+generated 2026-12-26 07:25 UTC by tools/line_ledger.py from lines.json, prs/ and GitHub (DO NOT EDIT)
 
 The base line is `upstream-master`. New work is built on it and nowhere else.
 
@@ -8,7 +8,7 @@ The base line is `upstream-master`. New work is built on it and nowhere else.
 
 | branch | role | tip | last commit | open PRs | note |
 |---|---|---|---|---|---|
-| `upstream-master` | base | c72a171 | 2026-12-26 | 1 | Upstream master (ddef2c3) plus the track: eleven topics, each its own branch, merged in bundle/all (#76). Nothing of it has run on a device. |
+| `upstream-master` | base | a9449ff | 2026-12-26 | 0 | Upstream master (ddef2c3) plus the track: eleven topics, each its own branch, merged in bundle/all (#76). Nothing of it has run on a device. |
 | `m2-device-test` | frozen | fea7f09 | 2026-12-25 | 1 | The M line at fea7f09: what the flashed device descends from, and the fallback if the track fails on hardware. The same work as the track by content, without the four upstream security fixes. |
 | `feature/hil` | frozen | 564510f | 2026-11-26 | 0 | The HIL line (P6). Its card-manager chain and boot-import fix are in the track; its framebuffer-dump and labgrid work (#43) is not: #43 stays parked, and a piece of it becomes a topic when a device session asks for it (D3, decided 2026-12-26). |
 | `rebase-upstream-v1.10.5` | legacy | 5d7f502 | 2026-11-26 | 1 | The trunk as of 2026-11. No new work. |
@@ -26,7 +26,7 @@ The base line is `upstream-master`. New work is built on it and nowhere else.
 | D4 | open | The 2026-11 M1/M2 and cardbench pull requests (#21, #41, #42, #48, #49) and the spikes (#46, #60): carve what they still hold into topics, or close them? |  |
 | D5 | decided 2026-12-26 | .gitmodules still names diybitcoinhardware/f469-disco while the pinned commits live on Amperstrand's fork, so a plain clone cannot build. Which URL does the base line carry? | https://github.com/Amperstrand/f469-disco. |
 
-## Open pull requests (10)
+## Open pull requests (9)
 
 | PR | head | base | stands on | role | checks | title |
 |---|---|---|---|---|---|---|
@@ -39,9 +39,7 @@ The base line is `upstream-master`. New work is built on it and nowhere else.
 | #46 | `docs/roadmap` | `master` | `master` (legacy) | legacy | green | docs: JAVACARD-ROADMAP mirror (issue #45) — M0-M3 status table, gates, testing layers, HIL track |
 | #60 | `hil-spike/trace-console` | `master` | `master` (legacy) | legacy | green | hil: trace console for the STM32F469 Discovery board and GCC 13 build fixes |
 | #43 | `feature/hil` | `rebase-upstream-v1.10.5` | `rebase-upstream-v1.10.5` (legacy) | legacy | green | P6: HIL revival — flag-gated firmware events, framebuffer dumps, labgrid seat with bench-restore, self-hosted CI |
-| #96 | `topic/gitmodules-fork` | `upstream-master` | `upstream-master` (base) | fix | green | build: a plain clone builds (f469-disco from the fork); D2, D3 and D5 decided |
 
 ## Flags
 
 - **parked** (9): #21, #41, #42, #43, #46, #48, #49, #57, #60
-- **stale_registration** (1): `fix/bench-holder-identity`
