@@ -47,7 +47,7 @@ is_selected() {
     return 1
 }
 
-PACKAGES="build-essential ca-certificates gcc-arm-none-eabi git libffi-dev libgmp-dev libreadline-dev libsdl2-dev make pkg-config python3"
+PACKAGES="build-essential ca-certificates gcc-arm-none-eabi git libffi-dev libgmp-dev libreadline-dev libsdl2-dev make pkg-config python3 python3-venv"
 
 # Root, for the install only.
 SUDO=""
@@ -79,6 +79,24 @@ for tool in git make gcc arm-none-eabi-gcc python3; do
 done
 
 cd "$ROOT" || exit 2
+
+# The Python the tests need, as the CI workflow installs it, in a venv outside
+# the tree: without it the native suite skips the tests whose modules are
+# missing, and a skipped test proves nothing.
+VENV=${GATES_VENV:-/tmp/specter-diy-gates/venv}
+if [ ! -x "$VENV/bin/python" ]; then
+    python3 -m venv "$VENV" > "$OUT/venv.log" 2>&1
+    if [ $? -ne 0 ]; then
+        echo "gates: no venv at $VENV; see $OUT/venv.log (on Debian and Ubuntu: python3-venv)" >&2
+        exit 2
+    fi
+fi
+"$VENV/bin/python" -m pip install -q -r requirements.txt -r test/integration/requirements.txt > "$OUT/pip.log" 2>&1
+if [ $? -ne 0 ]; then
+    echo "gates: the Python requirements did not install; see $OUT/pip.log" >&2
+    exit 2
+fi
+
 git submodule update --init --recursive > "$OUT/submodules.log" 2>&1
 if [ $? -ne 0 ]; then
     echo "gates: the submodules did not initialise; see $OUT/submodules.log" >&2
@@ -95,6 +113,7 @@ fi
     echo "gcc: $(gcc --version | head -1)"
     echo "arm-none-eabi-gcc: $(arm-none-eabi-gcc --version | head -1)"
     echo "python3: $(python3 --version 2>&1)"
+    echo "python for the tests: $("$VENV/bin/python" --version 2>&1), a venv at $VENV"
     echo "make: $(make --version | head -1)"
     echo "dirty build tree kept: $([ "$CLEAN" = 1 ] && echo no || echo yes)"
 } > "$OUT/env.txt" 2>&1
@@ -123,6 +142,7 @@ FAILED=0
 
 image_note() {
     # size and sha256 of an image the build produced, or why there is none
+    is_selected "$2" || return 0
     f=$(readlink -f "$1" 2>/dev/null)
     if [ -n "$f" ] && [ -f "$f" ]; then
         NOTE[$2]="$(stat -c %s "$f") bytes, sha256 $(sha256sum "$f" | cut -c1-16)…"
@@ -132,10 +152,11 @@ image_note() {
 }
 
 tests_note() {
-    # "Ran N tests" lines and the verdict lines of a unittest log
+    # "Ran N" lines, the verdict lines and the skipped count of a unittest log
+    [ -f "$1" ] || return 0
     ran=$(grep -o -E '^Ran [0-9]+ tests?' "$1" | awk '{s+=$2} END {print s+0}')
     ok=$(grep -c -E '^(OK|\s*OK)' "$1")
-    skip=$(grep -o -E "skipped=[0-9]+" "$1" | awk -F= '{s+=$2} END {print s+0}')
+    skip=$(grep -o -E '^OK \(skipped=[0-9]+\)' "$1" | grep -o -E '[0-9]+' | awk '{s+=$1} END {print s+0}')
     if [ -n "$ran" ]; then
         NOTE[$2]="$ran tests, $ok OK lines, $skip skipped"
     fi
@@ -150,16 +171,24 @@ image_note bin/specter-diy-hil.bin hil
 gate unix-tests make test
 tests_note "$OUT/unix-tests.log" unix-tests
 
-gate native bash -c 'cd test && python3 run_native_tests.py && python3 -m compileall -q ../src ../tools . '
+gate native env PATH="$VENV/bin:$PATH" bash -c 'cd test && python3 run_native_tests.py && python3 -m compileall -q ../src ../tools .'
 tests_note "$OUT/native.log" native
 
-if is_selected ledger; then
-    if [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]; then
-        gate ledger python3 tools/line_ledger.py check
-    else
-        STATUS[ledger]="skipped"
-        NOTE[ledger]="no GH_TOKEN: the check asks GitHub"
-    fi
+# A test skipped for a missing module passes silently. More skips than the
+# suite is known for is a failed gate; GATES_MAX_SKIPPED changes the number.
+skipped=$(grep -o -E '^OK \(skipped=[0-9]+\)' "$OUT/native.log" | grep -o -E '[0-9]+' | awk '{s+=$1} END {print s+0}')
+if [ "${STATUS[native]}" = passed ] && [ "${skipped:-0}" -gt "${GATES_MAX_SKIPPED:-1}" ]; then
+    STATUS[native]="failed ($skipped skipped, at most ${GATES_MAX_SKIPPED:-1} known)"
+    FAILED=$((FAILED + 1))
+fi
+
+if ! is_selected ledger; then
+    STATUS[ledger]="not asked for"
+elif [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]; then
+    gate ledger python3 tools/line_ledger.py check
+else
+    STATUS[ledger]="skipped"
+    NOTE[ledger]="no GH_TOKEN: the check asks GitHub"
 fi
 
 TABLE="$OUT/summary.md"
@@ -172,7 +201,7 @@ TABLE="$OUT/summary.md"
     echo "| gate | result | seconds | what it produced |"
     echo "|---|---|---|---|"
     for g in $GATES; do
-        echo "| $g | ${STATUS[$g]} | ${TIME[$g]:-} | ${NOTE[$g]:-} |"
+        echo "| $g | ${STATUS[$g]:-} | ${TIME[$g]:-} | ${NOTE[$g]:-} |"
     done
     echo
     echo "Tree after the gates: $(git status --porcelain | wc -l) changed paths."
