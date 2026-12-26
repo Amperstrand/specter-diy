@@ -1,4 +1,0 @@
-{
- "role": "fix",
- "about": "a plain clone builds: the f469-disco submodule names the fork that has the pinned commits; decisions D2, D3 and D5 written as the owner took them"
-}
