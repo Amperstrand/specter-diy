@@ -12,6 +12,10 @@ from .test_gp import *
 from .test_gp_reference import *
 from .test_hil_manifest import *
 from .test_javacard_util import *
+from .test_secure_applet_base import *
+from .test_javacard_keystore import *
+from .test_seedkeeper_eeprom_corruption import *
+from .test_satochip_v016 import *
 from .test_keystore import *
 from .test_secret_prints import *
 from .test_line_ledger import *

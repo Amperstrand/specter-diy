@@ -21,6 +21,9 @@ class SeedKeeperApplet(SecureAppletBase):
     INS_EXPORT_SECRET = 0xA2
     INS_LIST_SECRETS = 0xA6
     INS_GET_STATUS = 0xA7
+    INS_DELETE_SECRET = 0xA5
+    INS_SETUP = 0x2A
+
 
     # =============================================================================
     # SeedKeeper Secret Types
@@ -85,6 +88,36 @@ class SeedKeeperApplet(SecureAppletBase):
         super().__init__(connection, self.AID)
         print("[SeedKeeper] Applet initialized")
 
+
+    def is_setup(self):
+        """Check if the SeedKeeper is provisioned (setupDone=true)."""
+        try:
+            self.get_seedkeeper_status()
+            return True
+        except Exception as e:
+            if "9c04" in str(e).lower():
+                return False
+            raise
+
+    def setup(self, pin, puk, pin_tries=5, puk_tries=3):
+        """Provision the card (INS 0x2A via secure channel).
+
+        One-time: sets user PIN/PUK and marks setupDone=true, unblocking
+        all data operations. Proven on hardware 2026-11-04 (9C04 resolution).
+        """
+        if isinstance(pin, str):
+            pin = pin.encode()
+        if isinstance(puk, str):
+            puk = puk.encode()
+        dflt = b"1234"  # skipped by the v0.2 applet (not checked)
+        pin1 = b"0000"  # deprecated, ignored
+        ublk1 = b"00000000"  # deprecated, ignored
+        data = bytes([len(dflt)]) + dflt
+        data += bytes([pin_tries, puk_tries, len(pin)]) + pin + bytes([len(puk)]) + puk
+        data += bytes([pin_tries, puk_tries, len(pin1)]) + pin1 + bytes([len(ublk1)]) + ublk1
+        data += (0).to_bytes(2, 'big') + (0).to_bytes(2, 'big') + bytes([0, 0, 0])
+        apdu = bytes([self.CLA, self.INS_SETUP, 0x00, 0x00, len(data)]) + data
+        self.secure_request(apdu)
 
     def get_seedkeeper_status(self):
         """
@@ -433,16 +466,16 @@ class SeedKeeperApplet(SecureAppletBase):
             print("[SeedKeeper] Successfully converted to mnemonic")
             return mnemonic
         else:
-            # BIP39 secret format: entropy_len(2) || entropy || [passphrase_len(2) || passphrase]
-            print("[SeedKeeper] Parsing BIP39 format...")
-            if len(secret_data) >= 2:
-                entropy_len = (secret_data[0] << 8) | secret_data[1]
-                entropy = secret_data[2:2 + entropy_len]
-                print("[SeedKeeper] Entropy length:", entropy_len)
-
-                # Convert to mnemonic
-                mnemonic = bip39.mnemonic_from_bytes(entropy)
-                print("[SeedKeeper] Successfully converted to mnemonic")
+            # sk#1 fix (default search path): [mnemonic_size(1)|mnemonic_utf8|passphrase_size(1)|passphrase]
+            print("[SeedKeeper] Parsing BIP39 format (v0.2 layout)...")
+            if len(secret_data) >= 1:
+                mnemonic_len = secret_data[0]
+                mnemonic_bytes = bytes(secret_data[1:1 + mnemonic_len])
+                try:
+                    mnemonic = mnemonic_bytes.decode("utf-8").strip()
+                except UnicodeDecodeError:
+                    raise AppletException("BIP39 mnemonic is not valid UTF-8")
+                print("[SeedKeeper] Mnemonic length:", mnemonic_len)
                 return mnemonic
 
         raise AppletException("Invalid BIP39 secret format")
