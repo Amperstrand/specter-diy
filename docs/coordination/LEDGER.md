@@ -1,6 +1,6 @@
 # The line ledger
 
-generated 2026-12-26 07:25 UTC by tools/line_ledger.py from lines.json, prs/ and GitHub (DO NOT EDIT)
+generated 2026-12-26 11:25 UTC by tools/line_ledger.py from lines.json, prs/ and GitHub (DO NOT EDIT)
 
 The base line is `upstream-master`. New work is built on it and nowhere else.
 
@@ -8,7 +8,7 @@ The base line is `upstream-master`. New work is built on it and nowhere else.
 
 | branch | role | tip | last commit | open PRs | note |
 |---|---|---|---|---|---|
-| `upstream-master` | base | a9449ff | 2026-12-26 | 0 | Upstream master (ddef2c3) plus the track: eleven topics, each its own branch, merged in bundle/all (#76). Nothing of it has run on a device. |
+| `upstream-master` | base | 62c8f59 | 2026-12-26 | 0 | Upstream master (ddef2c3) plus the track: eleven topics, each its own branch, merged in bundle/all (#76). Nothing of it has run on a device. |
 | `m2-device-test` | frozen | fea7f09 | 2026-12-25 | 1 | The M line at fea7f09: what the flashed device descends from, and the fallback if the track fails on hardware. The same work as the track by content, without the four upstream security fixes. |
 | `feature/hil` | frozen | 564510f | 2026-11-26 | 0 | The HIL line (P6). Its card-manager chain and boot-import fix are in the track; its framebuffer-dump and labgrid work (#43) is not: #43 stays parked, and a piece of it becomes a topic when a device session asks for it (D3, decided 2026-12-26). |
 | `rebase-upstream-v1.10.5` | legacy | 5d7f502 | 2026-11-26 | 1 | The trunk as of 2026-11. No new work. |
@@ -43,3 +43,4 @@ The base line is `upstream-master`. New work is built on it and nowhere else.
 ## Flags
 
 - **parked** (9): #21, #41, #42, #43, #46, #48, #49, #57, #60
+- **stale_registration** (1): `topic/ledger-ci-job`
